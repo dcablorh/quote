@@ -1,0 +1,143 @@
+import { Badge, Card, Notice } from "@sealquote/ui";
+import { AutoRefresh } from "@/components/AutoRefresh";
+import { RiskControls } from "@/components/RiskControls";
+import { SimControls } from "@/components/SimControls";
+import { assetLabel, bpsToPct, formatUnits, utc } from "@/lib/format";
+import { can } from "@sealquote/domain";
+import { pageActor } from "@/server/http";
+import { getRisk, requireActor } from "@/server/service";
+import { loadState } from "@/server/store";
+
+export const dynamic = "force-dynamic";
+
+export default async function RiskPage() {
+  const state = loadState();
+  const actor = requireActor(await pageActor());
+  const risk = getRisk(state, actor);
+  const canManage = can(actor.role, "risk:manage");
+  const canSim = state.ledger.network === "local-sim" && canManage;
+  const assets = ["native", "USDC:LOCALSIM", "EURC:LOCALSIM"].map((id) => ({
+    id,
+    label: id,
+    balance: state.ledger.accounts.find((a) => a.id === actor.accountId)?.balances[id] ?? "0",
+  }));
+
+  return (
+    <div className="space-y-4">
+      <AutoRefresh intervalMs={8000} />
+      <div>
+        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Risk dashboard</h1>
+        <p className="text-sm text-[var(--muted)]">
+          Exposure by asset and counterparty, reference feed freshness, exception queue and emergency controls.
+        </p>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card title="Reference feed">
+          {risk.oracle.snapshot ? (
+            <div className="space-y-2">
+              <p className="mono text-2xl font-semibold">{risk.oracle.snapshot.price}</p>
+              <div className="flex flex-wrap gap-2">
+                {risk.oracle.live ? <Badge tone="positive">live</Badge> : <Badge tone="warning">fixture — not live</Badge>}
+                <Badge tone={risk.oracle.ageSeconds !== null && risk.oracle.ageSeconds > risk.oracle.maxAgeSeconds ? "negative" : "neutral"}>
+                  age {risk.oracle.ageSeconds ?? "—"}s / limit {risk.oracle.maxAgeSeconds}s
+                </Badge>
+              </div>
+              <p className="text-[13px] leading-[18px] text-[var(--muted)]">{risk.oracle.disclosure}</p>
+            </div>
+          ) : (
+            <Notice tone="negative">Reference feed unavailable. Settlement is paused.</Notice>
+          )}
+        </Card>
+        <Card title="Settlement pauses">
+          <p className="num text-3xl font-semibold">{risk.paused}</p>
+          <p className="text-[13px] text-[var(--muted)]">Finalized RFQs currently paused by the oracle guard.</p>
+        </Card>
+        <Card title="Exception queue">
+          <p className="num text-3xl font-semibold">{risk.exceptionQueue.length}</p>
+          <p className="text-[13px] text-[var(--muted)]">RFQs needing expiry, default handling or refund.</p>
+        </Card>
+      </div>
+
+      <Card title="Exposure">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] border-collapse text-sm">
+            <caption className="sr-only">Locked exposure by organization and asset</caption>
+            <thead>
+              <tr className="border-b border-[var(--border)] text-left text-[13px] text-[var(--muted)]">
+                <th scope="col" className="py-2 pr-3">Organization</th>
+                <th scope="col" className="py-2 pr-3">Asset</th>
+                <th scope="col" className="py-2 pr-3 text-right">Locked exposure</th>
+                <th scope="col" className="py-2 pr-3 text-right">Limit</th>
+                <th scope="col" className="py-2">Utilization</th>
+              </tr>
+            </thead>
+            <tbody>
+              {risk.exposure.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-3 text-sm text-[var(--muted)]">
+                    No locked exposure yet.
+                  </td>
+                </tr>
+              ) : (
+                risk.exposure.map((e) => (
+                  <tr key={`${e.orgId}:${e.assetId}`} className="border-b border-[var(--border)] last:border-0">
+                    <td className="py-2 pr-3">{state.orgs.find((o) => o.id === e.orgId)?.name ?? e.orgId}</td>
+                    <td className="py-2 pr-3">{assetLabel(e.assetId)}</td>
+                    <td className="num py-2 pr-3 text-right">{formatUnits(e.locked)}</td>
+                    <td className="num py-2 pr-3 text-right">{e.limit ? formatUnits(e.limit) : "—"}</td>
+                    <td className="num py-2">
+                      {e.utilisationBps !== null ? (
+                        <Badge tone={e.utilisationBps > 9000 ? "negative" : e.utilisationBps > 7000 ? "warning" : "neutral"}>
+                          {bpsToPct(e.utilisationBps)}
+                        </Badge>
+                      ) : (
+                        "no limit"
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card title="Exceptions">
+          {risk.exceptionQueue.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">No exceptions. All RFQs are progressing normally.</p>
+          ) : (
+            <ul className="space-y-2">
+              {risk.exceptionQueue.map((e) => (
+                <li key={e.id} className="rounded-lg border border-[var(--border)] p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="mono">{e.id}</span>
+                    <Badge tone="warning">{e.reason}</Badge>
+                  </div>
+                  <p className="mono mt-1 text-[13px] text-[var(--muted)]">grace ended {utc(e.graceEndsAt)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <Card title="Controls">
+          <RiskControls
+            assets={assets}
+            canManage={canManage}
+            canSim={canSim}
+            currentPrice={risk.oracle.snapshot?.price ?? "1.0"}
+            limits={risk.limits.filter((l) => l.orgId === actor.orgId)}
+            orgId={actor.orgId}
+          />
+          {!canManage ? <p className="text-sm text-[var(--muted)]">Risk limits are managed by risk officers, approvers and admins.</p> : null}
+          {state.ledger.network === "local-sim" && canManage ? (
+            <div className="mt-4 border-t border-[var(--border)] pt-3">
+              <SimControls isLocalSim offsetSeconds={state.clockOffsetSeconds} />
+            </div>
+          ) : null}
+        </Card>
+      </div>
+    </div>
+  );
+}

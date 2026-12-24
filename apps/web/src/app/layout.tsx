@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { AppShell } from "@/components/AppShell";
+import { loadState, ledgerNow } from "@/server/store";
+import { pageActor } from "@/server/http";
+
+export const metadata: Metadata = {
+  title: "SealQuote — sealed-bid FX settlement",
+  description: "Fixed-size sealed-bid RFQ and atomic settlement on Stellar.",
+};
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const state = loadState();
+  const actor = await pageActor();
+  const members = state.members.map((m) => ({
+    id: m.id,
+    name: m.name,
+    role: m.role,
+    orgName: state.orgs.find((o) => o.id === m.orgId)?.name ?? m.orgId,
+  }));
+  const network = {
+    network: state.ledger.network,
+    contractId: state.ledger.contractId,
+    now: ledgerNow(state),
+    isLocalSim: state.ledger.network === "local-sim",
+  };
+  return (
+    <html lang="en" data-theme="dark">
+      <body>
+        <AppShell
+          actor={actor ? { memberId: actor.member.id, name: actor.member.name, role: actor.role, orgId: actor.orgId, title: actor.member.title } : null}
+          members={members}
+          network={network}
+        >
+          {children}
+        </AppShell>
+      </body>
+    </html>
+  );
+}

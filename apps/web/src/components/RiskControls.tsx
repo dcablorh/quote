@@ -1,0 +1,97 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button, Field, Input, Notice, Select } from "@sealquote/ui";
+import { assetLabel } from "@/lib/format";
+import type { AssetOption } from "@/components/NewRfqForm";
+
+export function RiskControls({
+  assets,
+  canManage,
+  canSim,
+  currentPrice,
+  limits,
+  orgId,
+}: {
+  assets: AssetOption[];
+  canManage: boolean;
+  canSim: boolean;
+  currentPrice: string;
+  limits: { orgId: string; assetId: string; maxExposure: string }[];
+  orgId: string;
+}) {
+  const router = useRouter();
+  const [price, setPrice] = useState(currentPrice);
+  const [assetId, setAssetId] = useState(assets[0]?.id ?? "native");
+  const [maxExposure, setMaxExposure] = useState("200000");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
+
+  if (!canManage && !canSim) return null;
+
+  async function post(path: string, body: unknown, label: string) {
+    setBusy(label);
+    setMsg(null);
+    try {
+      const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message ?? "request failed");
+      setMsg({ tone: "positive", text: "Saved. Ledger refreshed." });
+      router.refresh();
+    } catch (e) {
+      setMsg({ tone: "negative", text: e instanceof Error ? e.message : "request failed" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {canSim ? (
+        <div className="space-y-2">
+          <p className="text-[13px] font-semibold">Local-sim oracle fixture</p>
+          <p className="text-[13px] leading-[18px] text-[var(--muted)]">
+            Sets the fixture reference price used by the simulation. It is labelled as a fixture and never presented as live market data.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <Field label="Reference price (buy units per 1 sell unit)">
+              <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
+            </Field>
+            <Button onClick={() => post("/api/risk/oracle", { price }, "oracle")} loading={busy === "oracle"} disabled={busy !== null}>
+              Update fixture
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {canManage ? (
+        <div className="space-y-2">
+          <p className="text-[13px] font-semibold">Exposure limit ({orgId})</p>
+          <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
+            <Field label="Asset">
+              <Select value={assetId} onChange={(e) => setAssetId(e.target.value)}>
+                {assets.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {assetLabel(a.id)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Max locked exposure">
+              <Input inputMode="decimal" value={maxExposure} onChange={(e) => setMaxExposure(e.target.value)} />
+            </Field>
+            <Button onClick={() => post("/api/risk/limit", { assetId, maxExposure }, "limit")} loading={busy === "limit"} disabled={busy !== null}>
+              Save limit
+            </Button>
+          </div>
+          <p className="text-[13px] text-[var(--muted)]">
+            Existing limits: {limits.length === 0 ? "none" : limits.map((l) => `${assetLabel(l.assetId)} ≤ ${l.maxExposure}`).join(" · ")}
+          </p>
+        </div>
+      ) : null}
+
+      {msg ? <Notice tone={msg.tone}>{msg.text}</Notice> : null}
+    </div>
+  );
+}
