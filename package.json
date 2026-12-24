@@ -1,0 +1,25 @@
+{
+  "name": "sealquote",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @sealquote/web dev",
+    "build": "pnpm -r --if-present build",
+    "start": "pnpm --filter @sealquote/web start",
+    "lint": "node scripts/lint.mjs",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "test:contract": "node scripts/contract-test.mjs",
+    "seed": "node scripts/seed.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "testnet:deploy": "node scripts/testnet-deploy.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
