@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { Card } from "@sealquote/ui";
 import { TestnetConsole } from "@/components/TestnetConsole";
+import { LATEST_TESTNET_CONTRACT_ID } from "@sealquote/stellar";
 
 export const dynamic = "force-dynamic";
 
 export default function TestnetPage() {
-  const contractId = process.env.SEALQUOTE_TESTNET_CONTRACT_ID;
+  const contractId = process.env.SEALQUOTE_TESTNET_CONTRACT_ID || LATEST_TESTNET_CONTRACT_ID;
   return (
     <div className="space-y-6">
       <header className="space-y-2">

@@ -101,13 +101,13 @@ export default async function DevelopersPage() {
         {info.isLocalSim ? (
           <div className="mt-3">
             <Notice tone="warning">
-              The interactive desk runs on the local-sim adapter with a fixture reference price for instant multi-role demos. The earlier Poseidon deployment is listed below. The wallet console uses the Poseidon2 contract and authenticated reference signer.
+              The interactive desk runs on the local-sim adapter with a fixture reference price for instant multi-role demos. The latest program on the Stellar test network is listed below. The wallet console uses that same program and a reference price signed by the chosen signer.
             </Notice>
           </div>
         ) : null}
       </Card>
 
-      <Card title="Earlier Stellar Testnet Deployment">
+      <Card title="Latest Stellar Testnet Program">
         <div className="grid gap-2 text-sm sm:grid-cols-2">
           <p>
             <span className="text-[var(--muted)]">Contract ID:</span>{" "}
@@ -130,7 +130,7 @@ export default async function DevelopersPage() {
           </p>
           <p>
             <span className="text-[var(--muted)]">SAC Tokens:</span>{" "}
-            <span className="mono">tUSDC / tEURC / tCOL</span>
+            <span className="mono">XLM {TESTNET_DEPLOYMENT.tokens.sellXlm}</span><br /><span className="mono">SQDEMO {TESTNET_DEPLOYMENT.tokens.buySqdemo}</span>
           </p>
         </div>
         <div className="mt-3 overflow-x-auto">
@@ -146,7 +146,7 @@ export default async function DevelopersPage() {
             <tbody>
               {TESTNET_DEPLOYMENT.verifiedTransactions.map((tx) => (
                 <tr key={tx.txHash} className="border-b border-[var(--border)] last:border-0">
-                  <td className="mono py-1.5 pr-3">#{tx.rfqId}</td>
+                  <td className="mono py-1.5 pr-3">{tx.rfqId === 0 ? "setup" : `#${tx.rfqId}`}</td>
                   <td className="mono py-1.5 pr-3">{tx.step}</td>
                   <td className="mono py-1.5 pr-3">
                     <a href={tx.explorerUrl} target="_blank" rel="noreferrer" className="underline">
@@ -160,8 +160,7 @@ export default async function DevelopersPage() {
           </table>
         </div>
         <p className="mt-2 text-xs text-[var(--muted)]">
-          Verified on-chain rejection: <span className="mono">{TESTNET_DEPLOYMENT.verifiedRejection.step}</span> →{" "}
-          <span className="mono">{TESTNET_DEPLOYMENT.verifiedRejection.errorCode}</span> ({TESTNET_DEPLOYMENT.verifiedRejection.summary}).
+          {TESTNET_DEPLOYMENT.runOutcome} The earlier two-dealer run is kept in <span className="mono">docs/STELLAR_PREVIOUS_DEPLOYMENT.md</span>.
         </p>
       </Card>
 
