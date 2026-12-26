@@ -1,111 +1,97 @@
 # SealQuote
 
-Sealed-bid RFQ and atomic two-leg settlement for fixed-size asset exchanges on Stellar. A treasury locks a sell asset, eligible makers commit sealed quotes, reveal after close, the best eligible quote wins deterministically, and both legs settle atomically.
+**SealQuote lets a business ask several dealers for a price on a trade, and keeps every offer hidden until bidding closes, so nobody can peek at or copy another dealer's offer.**
 
-> **Current release status:** The local simulator runs the RFQ flow. The Soroban contract builds and passes host tests, and the Testnet wallet console is available at /testnet after configuring a deployed contract. Live Testnet transaction evidence is pending. See [the build ledger](docs/BUILD_STATUS.md).
+The business says what it wants to sell and locks that money in the app. Dealers who are allowed to bid lock a deposit and send a sealed offer. The seal is a digital fingerprint of the offer, so the offer stays hidden but the dealer cannot change it later. When bidding closes, each dealer opens their seal. The best offer wins: the one that gives the business the most money back. If two offers are equal, the one sealed first wins, and if they are still equal, the dealer's own details decide. The order in which offers are opened never matters. Then both sides of the trade happen together, all at once, but only after the app checks that the reference price is recent and close to the agreed price. A dealer who does not open their offer, changes it, or fails to settle loses 20% of their deposit.
 
-## What works today
+## Try it in two minutes (no wallet needed)
 
-- Fixed-sell RFQ ticket with validation, risk-limit enforcement, reserve/fee preview and frozen terms.
-- Poseidon (BN254) commit-reveal with domain separation over network, contract, RFQ, maker, assets, amounts and a 31-byte client-side salt.
-- Maker desk: client-side salt generation, poseidon commitment, local receipt with backup download and reveal warning.
-- Ledger-time windows (commit / reveal / grace), deterministic winner ranking, minimum receive and tie-break.
-- Escrow accounting, non-reveal and winner-default penalties, atomic settlement with rollback, refunds.
-- Oracle guard: stale/missing/deviating reference feed pauses settlement without moving funds.
-- Terminal, maker desk, collateral, risk, analytics, settings and developers pages; dark default and light theme.
-- Authenticated JSON API with role permissions, audit log, idempotent RFQ creation and cursor events.
-- Worker reconciliation job.
-
-## Stack
-
-pnpm workspaces + TypeScript 5.9, Next.js 16.5 (App Router) + React 19, Tailwind CSS 4 with CSS variables, Zod 4, Vitest 5, poseidon-lite 0.3, @noble/hashes 2, @stellar/stellar-sdk 17.5 (pinned, not yet used by a live adapter), Rust Soroban contract source (`soroban-sdk 30.0.0`), PostgreSQL migration SQL, Docker Compose for Postgres. Decisions: `docs/ADR/`.
-
-## Clean-clone setup
-
-Requirements: Node >= 22 (tested on 26.15.1), pnpm 10 (or use `npx pnpm@10.26.0`).
+The website has a built-in pretend ledger labelled `LOCAL-SIM · simulated`, so you can play every role in one browser:
 
 ```bash
-git clone https://github.com/dcablorh/quote.git sealquote
-cd sealquote
-npx pnpm@10.26.0 install
-npx pnpm@10.26.0 --filter @sealquote/web build
-npx pnpm@10.26.0 --filter @sealquote/web start     # http://localhost:3100
+pnpm install
+pnpm --filter @sealquote/web build
+pnpm --filter @sealquote/web start     # open http://localhost:3100/terminal
 ```
 
-Optional environment: copy `.env.example` to `.env` (no real secrets are needed for local-sim). Data is stored in `apps/web/.data/store.json`; delete it or run `node scripts/seed.mjs` to reseed.
+1. Pick a person from the top bar (for example **Dana Okafor — Treasury Trader**).
+2. Open a request on **New RFQ**.
+3. Switch to each of the three dealers and seal a quote on the **Maker desk**.
+4. Advance the clock, reveal the quotes, pick the winner and settle.
 
-Select a member from the top bar to act as treasury trader, risk officer, approver, admin or one of three makers. With no cookie the app renders as the seeded treasury trader; this is demo directory auth, not production authentication.
+The full walkthrough is in `docs/DEMO.md`. A self-contained, clickable story of the same flow is in `docs/SealQuote.html`.
 
-## Tests
+## The rules on the real Stellar test network
+
+The program that runs the rules (`contracts/sealquote/src/lib.rs`) is built, tested (5 of 5 Rust tests pass), and live on the **Stellar test network**, a practice copy of Stellar that uses no real money:
+
+- **Program ID (latest):** [`CDGAQEBLLSRHBUJ7XNOODHS43RXWVV4M5QOGQRFPO4EYR5M5VXKTHHMJ`](https://stellar.expert/explorer/testnet/contract/CDGAQEBLLSRHBUJ7XNOODHS43RXWVV4M5QOGQRFPO4EYR5M5VXKTHHMJ)
+- **Fingerprint of the built program (WASM SHA-256):** `8f69a8e813a07abe7e16bc831c812ae20f4750d23764e51e13c037f4c3266af0`
+- **Earlier program:** [`CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G`](https://stellar.expert/explorer/testnet/contract/CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G) — see [`docs/STELLAR_PREVIOUS_DEPLOYMENT.md`](docs/STELLAR_PREVIOUS_DEPLOYMENT.md).
+- **Checked runs:** 20 confirmed transactions on the latest program, covering the whole three-dealer auction from setup to refund, with every fee recorded. The run covers:
+  - **Setup:** the program is uploaded and deployed, a test token is created, and the treasury, three dealers and a reference price signer are funded.
+  - **One request with three dealers:** the business opens a request and locks its money (`open_rfq`). Three dealers seal offers one after another (`commit`), each locking a deposit. All three later open their seals (`reveal`).
+  - **Pick the winner:** the best offer is chosen (`finalize`), a fresh reference price is published (`publish_price`), and both sides of the trade happen at once (`settle`).
+  - **Money back out:** an honest dealer who lost gets their deposit back, and the dealer whose offer was rejected gets theirs back less the penalty. The program ends with no money left inside it.
+- **Total network fees for the whole run:** `695,318` stroops (about 0.07 XLM).
+
+| Step | Transaction | Ledger | Fee (stroops) |
+| --- | --- | --- | --- |
+| Upload program | [`73cbb693...9d45`](https://stellar.expert/explorer/testnet/tx/73cbb6934de26ff2b5d7b468608f9f93c824f58fbccdab86c793454b1c709d45) | 6455357 | 75,841 |
+| Deploy program | [`6defcb67...4d25`](https://stellar.expert/explorer/testnet/tx/6defcb67c4b7e187c5a6590435ea0d9999d41de9bdcd00198a95cfd6f6384d25) | 6455358 | 14,953 |
+| Create test token | [`0dea06b0...928a8`](https://stellar.expert/explorer/testnet/tx/0dea06b00ecebb88df3be75996bf5a0e72e829a97e9940156a202f9fcd4928a8) | 6455359 | 51,711 |
+| Trustlines and funding | [`d795d669...c785`](https://stellar.expert/explorer/testnet/tx/d795d669c5c08639339b10fbca9a6302505e342d69c7c6d16348541d82f2c785) (+3 more) | 6455360–6455364 | 700 |
+| Open request | [`740731de...a96`](https://stellar.expert/explorer/testnet/tx/740731de078f1c5f329cbd7bf28edc2b307bef9dc1521e2a2104e92be945fa96) | 6455365 | 221,722 |
+| Dealer 1 seals | [`d1d6be51...c7db`](https://stellar.expert/explorer/testnet/tx/d1d6be51932677a2f0798e3c0d33b9b2f83a281310c5aa6109bb3387802dc7db) | 6455366 | 64,109 |
+| Dealer 2 seals | [`641975af...fddb`](https://stellar.expert/explorer/testnet/tx/641975af066ee7a2ddd61ee6fcd8faa178ebb0a32b11e561d311daa0bd34fddb) | 6455367 | 52,362 |
+| Dealer 3 seals | [`79d2bdbe...95a1`](https://stellar.expert/explorer/testnet/tx/79d2bdbe05d0b23fb789e4e8d22faee98f9e56e19a9f5333624f8b3dccf595a1) | 6455368 | 52,382 |
+| Dealer 1 opens | [`68c6fe00...6f2`](https://stellar.expert/explorer/testnet/tx/68c6fe001041ffecc713e514eae1730ebfc6ca693843cbc1694a821c0fbf56f2) | 6455378 | 5,861 |
+| Dealer 2 opens | [`9719eb93...066`](https://stellar.expert/explorer/testnet/tx/9719eb93040444a4bc7573252275f9f8cf145a6c9e17184cc9681284801e8066) | 6455379 | 5,859 |
+| Dealer 3 opens | [`17cb2a90...d2c`](https://stellar.expert/explorer/testnet/tx/17cb2a90d4ef12c715f11ac1c2571bb1afaeef2b08be37dfc06236c12f941d2c) | 6455381 | 5,861 |
+| Pick the winner | [`fd831193...1e0`](https://stellar.expert/explorer/testnet/tx/fd831193e668c3ee1bc22314f5965f45b762b9ba23c4966753791d2ac96e51e0) | 6455389 | 8,746 |
+| Publish fresh price | [`91b041bb...c9a`](https://stellar.expert/explorer/testnet/tx/91b041bb116e75ac0fcb61cadb294a01de6727c1c96938035c8ffe162d48cc9a) | 6455390 | 4,020 |
+| Settle both sides | [`e831c914...ca5`](https://stellar.expert/explorer/testnet/tx/e831c914b694c4b49fd836fc398edfdfe004479dd6d3d7f66efa6f8fe5d15ca5) | 6455391 | 112,258 |
+| Refund honest loser | [`28d0fe3c...cbd`](https://stellar.expert/explorer/testnet/tx/28d0fe3ced4418da550db2fa6b4d411d338d7d1d0d82880ebeb3d79b1ca1dcbd) | 6455392 | 8,112 |
+| Refund rejected dealer less penalty | [`17d91f04...13b`](https://stellar.expert/explorer/testnet/tx/17d91f04659b636b41a4e883534965c45d48940bcacc3e4449a39e300ecb213b) | 6455393 | 10,821 |
+
+The run ended in state `Settled` with `0` left in the program: the treasury received `10.1` test tokens, the winning dealer received `9.9`, and both refunds were paid. Full notes are in `docs/STELLAR_2026.md`. The raw run record stays on the machine that ran it at `.data/testnet-demo-verified.jsonl` (not committed).
+
+## What is in this repository
+
+- `contracts/sealquote/`: the program on Stellar that enforces the rules, written in Rust (built for Stellar Protocol 30, `soroban-sdk 30.1.0`, `soroban-poseidon v30.0.0`).
+- `packages/domain/`: makes the sealed offers (a two-step fingerprint using Poseidon on BN254: `poseidon5` + `poseidon5`, then `poseidon2`), does exact money maths that cannot overflow, tracks each request's status, picks the winner by the fixed rules, checks the reference price, and controls who is allowed to do what.
+- `packages/stellar/`: a pretend ledger (`LocalLedger`) for quick demos with several roles on the website, plus a connector (`SorobanTestnetClient`) to the live Stellar test network (`@stellar/stellar-sdk 17.5.0`).
+- `packages/ui/`: shared screen parts.
+- `apps/web/`: the website (Next.js 16) with `/terminal`, `/maker`, `/rfqs/new`, `/collateral`, `/risk`, `/analytics`, `/developers`, `/settings`, `/testnet`, and its server routes (`/api/*`, including the live `/api/testnet`).
+- `apps/worker/`: a background job that checks the records still follow the rules.
+- `docs/`: a plain-language guide to every document ([`docs/README.md`](docs/README.md)), plus the build status, design notes, protocol evidence, the demo script and the standalone HTML walkthrough.
+
+## Run the tests yourself
 
 ```bash
-npx pnpm@10.26.0 --filter @sealquote/domain test    # 30 tests: money, commitment, ranking, state, oracle, economics
-npx pnpm@10.26.0 --filter @sealquote/stellar test   # 18 tests: escrow, commit-reveal, settlement, penalties, oracle, conservation
-npx pnpm@10.26.0 --filter @sealquote/worker test    # reconciliation invariants
-npx pnpm@10.26.0 -r --if-present typecheck
-node scripts/lint.mjs                               # secret scan + typecheck
-# with the web server running on :3100:
-npx pnpm@10.26.0 --filter @sealquote/e2e test       # 12 API end-to-end tests
-node scripts/smoke.mjs
-node scripts/contract-test.mjs                      # blocked without cargo
-node scripts/testnet-deploy.mjs                     # fails closed
+pnpm install
+pnpm --filter @sealquote/domain test     # 31 tests
+pnpm --filter @sealquote/stellar test    # 21 tests
+pnpm --filter @sealquote/worker test     # 4 tests
+pnpm --filter @sealquote/web build
+pnpm --filter @sealquote/web start       # leave this running on port 3100
+pnpm --filter @sealquote/e2e test        # 12 API tests against the running site
+node scripts/lint.mjs
 ```
 
-Latest verified results are recorded in `docs/BUILD_STATUS.md`.
+### The program on Stellar
 
-## Repository map
-
-```
-apps/web          Next.js app: terminal, RFQ ticket, maker desk, collateral, risk, analytics, settings, developers, /api
-apps/worker       reconciliation job (ledger event/escrow invariants, exception queue)
-packages/domain   schemas, integer money, state machine, Poseidon commitment, ranking, oracle guard, permissions
-packages/stellar  ledger types + LocalLedger (local-sim adapter)
-packages/ui       design tokens and components
-contracts/sealquote  Rust Soroban auction contract and host tests
-tests/e2e         API end-to-end tests
-scripts           lint, smoke, seed, contract-test, testnet-deploy
-docs              BUILD_STATUS, ADRs, ARCHITECTURE, COMPATIBILITY, STELLAR_2026, TRUST_MODEL, RUNBOOK, DEMO
+```bash
+cd contracts/sealquote
+cargo test
+stellar contract build
 ```
 
-## Architecture (short)
+## What is simulated or not built yet
 
-```
-Browser ── /api/* route handlers ── service layer (authz, Zod, audit, idempotency)
-                                        ├── packages/domain (pure rules)
-                                        ├── packages/stellar LocalLedger (escrow, windows, atomic settlement, events)
-                                        └── .data/store.json (file-backed store)
-apps/worker ── reads store, checks invariants
-```
-
-Full diagram and data model: `docs/ARCHITECTURE.md`.
-
-## Design direction
-
-Restrained dark trading workstation: canvas `#101722`, surface `#172232`, ink `#EDF2FA`, accent `#80A8FF`, muted `#A5B2C6`, border `#2C3B50`; green/red reserved for outcomes. 232px sidebar, compact top bar, 1440px max width, 12px card radius, 44px touch targets, tabular numerals for money, UTC deadlines, visible network and oracle labels, reduced-motion support.
-
-## Contract IDs and network
-
-- Network: `local-sim` (simulated ledger; no Stellar transactions are submitted).
-- Ledger/contract identifier: `local-sim:sealquote-core`.
-- Testnet contract ID: none — deployment blocked (see `docs/RUNBOOK.md` and `docs/STELLAR_2026.md`).
-
-## Protocol feature panel
-
-`/developers` shows Poseidon commitments (implemented local-sim), CAP-82 checked arithmetic (implemented off-chain), and blocked items: testnet deployment, CAP-88 millisecond timestamps, CAP-71 delegation, CAP-87 ML-DSA. Details: `docs/STELLAR_2026.md`.
-
-## Demo and evidence
-
-- Demo script: `docs/DEMO.md`.
-- Requirement ledger and verified commands: `docs/BUILD_STATUS.md`.
-- Screenshot evidence (local-sim terminal): `.freepi/screenshots/terminal-desktop-*.png` (repo-local, may be gitignored).
-
-## Known limitations
-
-- The simulator is verified locally. The Testnet console requires a deployment and funded Testnet wallets.
-- Soroban builds locally. Live WASM resource simulation, TTL restoration and deployment evidence remain open.
-- On-chain commitment arity differs from the TS Poseidon10 construction (see `docs/COMPATIBILITY.md`).
-- Demo authentication (seeded members + httpOnly SameSite=Strict cookie); no rate limiting, CSRF token, or outbound signed webhooks.
-- localStorage salt storage is not encrypted; download the backup.
-- PostgreSQL migration and Docker Compose are provided but not executed; runtime uses a JSON file store.
-- Playwright browser tests and automated accessibility audit have not been run.
-- No independent security or legal review; no live trading or real funds.
+- **The website demo uses a pretend ledger.** The demo where you switch roles runs on the `local-sim` pretend ledger, and the screen shows a badge saying so. This lets you act as the business, 3 dealers, a risk officer, and an admin without needing 5 browser wallets. The real checks against the Stellar test network are in the table above and on `/developers` and `GET /api/testnet`. The `/testnet` page lets you connect a Stellar wallet and sign the same steps on the test network.
+- **The reference price in the demo is a sample.** In `local-sim`, the price is a fixed sample labelled `fixture — not live`. On the test network, the trade step (`settle`) checks that the price given to it is recent (`oracle_max_age`) and not too far off (`oracle_max_dev_bps`). The signer must be the authorised price signer chosen when the request was opened. Connecting a live, shared market feed is planned but not built.
+- **Saved data and sign-in are for demos.** The app saves data in a JSON file (`/tmp/sealquote-data` on Vercel) and uses ready-made demo sign-ins. The PostgreSQL database setup (`apps/web/db/migrations/0001_init.sql`) and Docker Compose are included for reference but are not connected to the running app.
+- **Secret codes are stored without encryption.** The secret codes that open each seal are kept in the browser's `localStorage` without encryption. You can export a JSON backup.
+- **Planned items that are not built:** delegated approvals (CAP-71), quantum-safe approvals (CAP-87, ML-DSA), millisecond ledger times (CAP-88), rules for keeping stored data alive (CAP-78), sending signed notices to other apps, and Playwright browser tests.
+- **Not for real money.** This works on the test network and the pretend ledger only. It has not been audited for real use or real funds.

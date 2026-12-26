@@ -1,26 +1,28 @@
-# Design direction
+# How the screens look and feel
 
-SealQuote uses a white workspace, near-black actions and warm-gray rules.
-Pastel paper fills identify the illustrative maker commitments on the landing
-page. The trading desk uses color for selection, network and outcome, with
-tabular numbers for quantities, timestamps and prices. The dark workstation
-palette is available through the shared theme control.
+SealQuote looks like a calm trading desk, not a marketing page.
 
-The reference is the supplied Capacities style document. The illustrations are
-original HTML RFQ artifacts built around SealQuote's workflow. The public page
-links directly to the simulator and Testnet console. Inside the workspace,
-the sidebar or mobile menu connects the existing trading and operations pages.
-The Testnet console labels its environment and wallet independently from the
-simulation session picker.
+- **Light by default:** white workspace, near-black buttons, warm-grey divider
+  lines. A dark version is available from the theme switch in the top bar.
+- **Pastel paper notes** are used only for the example offers on the landing
+  page, so the example stands out from the rest of the page.
+- **Colour has a job:** it shows what is selected, which network you are on,
+  and whether something worked or failed. Green and red are only for outcomes.
+- **Numbers line up:** amounts, times and prices use fixed-width digits so they
+  are easy to compare.
+- **The landing page** makes the point in one sentence, shows a large example
+  auction, then lets you switch between three stages: sealed offers, opened
+  offers, and settlement. The example sits in its own warm panel. This follows
+  the supplied reference layout, and the offers are original drawings built
+  for SealQuote.
+- **Inside the workspace** the sidebar (or the menu on a phone) connects the
+  trading and operations pages. Every screen has one main action near the task
+  it completes.
+- **Test network screens** say where you are and which wallet is connected,
+  separately from the demo member picker.
 
-Use page and section headings to give each view a clear entry point. Keep the
-primary action near the task it completes. Use shared cards, inputs, buttons
-and status treatments. Preserve keyboard focus, 44px targets and reduced-motion
-behavior. Show pending wallet transactions and ledger-confirmed outcomes
-explicitly, including rejected reveals.
-
-The [Capacities homepage](https://capacities.io/) puts a focused proposition
-before a large product example, then lets visitors switch among example
-objects. SealQuote applies that structure with its own stage switcher for
-sealed quotes, revealed quotes, and settlement. The example sits in its own
-warm workspace with auction records as the visual focus.
+Shared parts: cards, inputs, buttons and status labels are reused everywhere.
+Prices and deadlines use tabs and time. Things stay usable by keyboard, targets
+are at least 44 pixels, focus is visible, and animation is switched off for
+people who ask for less motion. Waiting wallet actions and confirmed results
+are shown clearly, including offers that were refused.

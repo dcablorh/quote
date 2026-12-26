@@ -1,42 +1,62 @@
-# ADR 0004 — State machine, deadlines, rounding and settlement
+# Rules for steps, time limits, rounding and settlement
 
-Status: accepted
+Status: agreed and followed by both the website demo and the Stellar program.
 
-## Phases (derived from ledger close time in seconds)
-| Ledger time | Open RFQ | Finalized RFQ |
+## Steps, decided by the ledger clock (whole seconds)
+
+| Time | Before a winner is picked | After a winner is picked |
 | --- | --- | --- |
-| `t < commit_end` | COMMIT | — |
-| `commit_end ≤ t < reveal_end` | REVEAL | — |
-| `reveal_end ≤ t < grace_end` | GRACE (finalize) | GRACE (settle) |
-| `t ≥ grace_end` | EXPIRED (expire) | EXPIRED (mark default) |
+| before sealing ends | SEALING | — |
+| sealing end to opening end | OPENING | — |
+| opening end to grace end | PICK WINNER | SETTLE |
+| after grace end | EXPIRED (refund) | EXPIRED (default and refund) |
 
-Boundary tests: commit permitted at `commit_end - 1`, rejected at `commit_end`; reveal opens exactly at `commit_end`; settle permitted until `grace_end - 1`, rejected at `grace_end`.
+Checked edge cases: sealing works one second before the end and fails at the
+end; opening starts exactly at the end of sealing; settlement works one second
+before grace ends and fails at the grace end.
 
-## Status transitions
-`open` → `finalized` (valid reveals) → `settled` | `refundable` (winner default) → `closed`
-`open` → `expired` (no valid reveals at finalize, or expire after grace, or cancel before first commit) → `closed`
+## How a request moves
+- Open → winner picked (at least one valid offer) → settled, or refundable if
+  the winner fails to pay → closed.
+- Open → expired (no valid offers, or grace ran out, or cancelled before any
+  offer) → closed.
 
-## Rounding
-- All amounts are integer base units (7 decimals).
-- Execution fee = `floor(receive * feeBps / 10000)`.
-- Penalties = `floor(collateral * penaltyBps / 10000)`.
-- Taker net receive = `receive - fee`.
-- Reference receive = `floor(sellAmount * price / 10^decimals)`.
-- Improvement bps = truncating integer division of `(net - reference) * 10000 / reference`.
-- Arithmetic is bounded to signed i128; overflow/underflow throws `MoneyError`.
+## Rounding (always down)
+- All amounts are whole base units (7 decimals).
+- Fee = `floor(receive × feeBps ÷ 10000)`.
+- Penalties = `floor(deposit × penaltyBps ÷ 10000)`.
+- What the business ends up with = `receive − fee`.
+- Expected amount from the reference price =
+  `floor(sellAmount × price ÷ 10^decimals)`.
+- Price improvement in basis points =
+  `(net − reference) × 10000 ÷ reference`, with any fraction dropped.
+- All maths stays inside a signed 128-bit whole number. Anything over or under
+  raises an error instead of silently wrapping.
 
-## Winner selection
-1. Filter reveals that verified against the commitment and are `>= minReceive`.
-2. Sort by net receive descending.
-3. Tie break: lowest commit sequence, then lexicographic maker ID.
-4. Reveal order is never an input.
+## How the winner is chosen
+1. Keep offers whose secret matches the seal and whose receive amount is at
+   least the promised minimum.
+2. Sort by what the business actually receives, highest first.
+3. If tied, the offer sealed earliest wins; if still tied, the dealer's ID
+   decides alphabetically.
+4. The order in which offers are opened never changes the result.
 
-## Penalties and refunds
-- Commit → collateral locked in escrow.
-- Invalid or missing reveal: `nonRevealPenaltyBps` of collateral goes to the taker; the remainder returns to the maker.
-- Honest non-winning reveals: collateral returned at finalize.
-- Winner collateral is returned at settlement; on default after grace `winnerDefaultPenaltyBps` is paid to the taker and the remainder is returned to the maker. Taker sell escrow is refunded.
-- Refund/close releases any still-locked escrow to the party that funded it, then marks the RFQ closed.
+## Deposits and refunds
+- Sealing locks the dealer's deposit.
+- If a dealer does not open an offer, or opens it wrongly, the published
+  percentage of their deposit goes to the business and the rest back to the
+  dealer.
+- Honest dealers who lose get their full deposit back when the winner is
+  picked.
+- The winner's deposit is returned when the trade settles. If the winner fails
+  to settle, the published default percentage goes to the business and the
+  rest back to the dealer. The business's locked money is returned.
+- Refund and close returns any money still locked to whoever put it in, then
+  marks the request closed.
 
-## Oracle guard
-Before settlement the current snapshot is checked: must exist, `observedAt <= now`, `now - observedAt <= oracleMaxAgeSeconds`, and `|net - reference| / reference <= oracleMaxDeviationBps`. Failing the guard pauses settlement with no state change; after the grace window the default path and refunds remain available.
+## Reference price check
+Before settlement, the price must exist, must not be from the future, must be
+no older than the allowed age, and must not be further than the allowed
+percentage from the agreed amount. If the check fails, nothing moves and
+settlement pauses. After the grace period, the default and refund path stays
+available.

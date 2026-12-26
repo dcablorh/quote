@@ -1,51 +1,80 @@
-# Trust model, security and recovery
+# Safety, trust and recovery
 
-## Assets and actors
-- **Taker treasury**: locks sell asset; wants sealed bidding and atomic settlement.
-- **Makers**: lock collateral and submit sealed quotes; secrets are their salts and unrevealed prices.
-- **Risk/approver/admin**: manage limits, counterparties and settlement actions.
-- **Operator**: runs the web app, worker and (eventually) testnet relayer.
+## Who is involved
 
-## What is public, secret, trusted
-| Item | Visibility | Notes |
+- **The business (taker):** locks the thing it wants to sell and asks for
+  prices. It wants offers hidden until the end and both sides of the trade to
+  happen together or not at all.
+- **Dealers (makers):** lock a deposit and send sealed offers. Their secrets
+  are the codes behind their seals and any price they have not opened yet.
+- **Risk, approver and admin:** set limits, approve counterparties and handle
+  problems.
+- **The operator:** runs the website, the background checker and, later, a
+  helper that pays network fees on the test network.
+
+## What is public and what is secret
+
+| Thing | Who can see it | Notes |
 | --- | --- | --- |
-| RFQ terms, deadlines, collateral, penalties | public to eligible members | frozen at open |
-| Commitment hash | public to eligible members | binds network, contract, RFQ, maker, pair, amounts, salt |
-| Salt, unrevealed receive amount | client only (`localStorage`) | never logged, never in API responses before reveal |
-| Revealed quote | public after reveal | disclosed in UI |
-| Session cookie | httpOnly, SameSite=Strict | demo directory auth only |
-| Audit log | org-scoped; admin sees all | no salts or secrets recorded |
+| Request terms, deadlines, deposit, penalties | members involved | frozen once opened |
+| Sealed offer fingerprint | members involved | ties the request, dealer, assets, amounts and secret together |
+| Secret code and unopened price | only the dealer's browser | never sent to the server before opening, never written to logs |
+| Opened offer | anyone involved, after opening | shown on screen |
+| Session cookie | the browser | httpOnly, SameSite=Strict; demo login only |
+| Audit trail | the organisation, admins see all | no secrets written down |
 
-## Threats considered
-- **Copied commitment / wrong network / wrong maker**: rejected because preimage includes network, contract, RFQ, maker, pair and both amounts (unit tested).
-- **Early or late reveal**: rejected by ledger-time window checks, not browser time.
-- **Double commit / replacement**: one commitment per maker per RFQ, rejected at 409.
-- **Malformed or altered reveal**: classified invalid; the price is not exposed and the non-reveal penalty applies.
-- **Double settlement**: second attempt rejected because status is no longer finalized.
-- **Failed settlement leg**: all checks precede mutation; insufficient buy asset leaves balances and escrow untouched.
-- **Stale or deviating reference feed**: settlement pauses; refunds after grace remain available.
-- **Cross-tenant reads**: RFQ visibility limited to taker org and eligible makers (e2e 403 test).
-- **Unauthorized mutations**: every mutation requires a member, role permission and (for taker actions) taker org membership (e2e 403 tests).
-- **Replay of create**: `Idempotency-Key` returns the first stored response (e2e test).
-- **Duplicate ledger events**: worker flags duplicate `(network, txHash, eventIndex)` and non-monotonic sequences.
-- **Secrets in repo**: `scripts/lint.mjs` scans for private keys and Stellar secret seeds.
+Offers are only hidden until they are opened. There is no permanent privacy.
 
-## Known weaknesses in this build
-- Demo authentication has no passwords, MFA or session rotation.
-- localStorage is not encrypted; a compromised device can read salts. UI warns and offers backup download.
-- No rate limiting on API routes.
-- No CSRF token; mitigated partially by SameSite=Strict and JSON-only writes.
-- No outbound webhook signing.
-- No independent security review or legal review has been performed.
+## What was tested to be safe
+
+- **Copied seal, wrong network or wrong dealer:** refused, because the
+  fingerprint covers all of those details.
+- **Opening too early or too late:** refused by the ledger clock, not the
+  browser clock.
+- **Sealing twice:** refused; each dealer gets one active seal per request.
+- **Changed or broken opening:** marked invalid, the price is not shown, and
+  the published penalty applies.
+- **Settling twice:** refused; the request is no longer in the right step.
+- **One side fails to pay:** nothing moves. All checks happen before any money
+  changes hands, and the Rust test proves a failed second payment rolls back.
+- **Old or odd reference price:** settlement pauses; refunds stay available
+  after the grace window.
+- **Reading another organisation's data:** refused by the server; covered by
+  tests.
+- **Actions without permission:** every action needs a signed-in member with
+  the right role, and the right organisation; covered by tests.
+- **Sending the same "open request" twice:** the first answer is returned
+  instead of creating a second request.
+- **Duplicate ledger events:** the background checker flags them.
+- **Secrets in the code repository:** `node scripts/lint.mjs` scans for private
+  keys and Stellar secret seeds.
+
+## What is still weak
+
+- Demo login has no passwords, two-factor check or session rotation.
+- Secrets are kept in the browser's `localStorage` without encryption. A
+  stolen laptop can read them. The screen warns and offers a backup download.
+- No rate limiting on the API.
+- No separate anti-forgery token; relies on SameSite=Strict and JSON-only
+  writes.
+- No signed notices sent to other apps.
+- No independent security or legal review.
 
 ## Recovery
-- **Lost salt**: the bid cannot be revealed; the published non-reveal penalty applies. Operator cannot recover it because it is never stored server-side.
-- **Stuck settlement / stale oracle**: the winner menu offers mark-default after grace; taker escrow is refunded and the penalty applied.
-- **Corrupt store file**: delete `.data/store.json` (or run `node scripts/seed.mjs`) to reseed local-sim demo data. This is destructive to local demo state only.
-- **Testnet failure**: treat submission timeout as unknown and query the ledger before retrying; not yet implemented.
 
-## Retention
-Local-sim store keeps the last 500 audit entries and all ledger events; demo reset clears RFQs and events. Production retention policy is not defined.
+- **Lost secret code:** the offer cannot be opened, and the published penalty
+  applies. Nobody can recover it because the server never had it.
+- **Stuck settlement or old price:** the winner can be marked as default after
+  the grace window; the business's locked money is returned and the penalty
+  applied.
+- **Broken saved data:** delete `.data/store.json` or run
+  `node scripts/seed.mjs` to reset the demo. Only demo data is lost.
+- **Test network send times out:** treat it as unknown, check the ledger for
+  the transaction, then decide whether to send again.
 
-## Operational monitoring
-`apps/worker` reconciliation exposes invariants and an exception queue. No metrics backend or alerting exists yet.
+## Storage limits
+
+The browser demo keeps the last 500 audit entries and all ledger events. A demo
+reset clears requests and events. A production retention plan is not defined
+yet. The background checker lists rule problems it finds, but there is no
+monitoring dashboard or alerting yet.

@@ -1,9 +1,17 @@
-# Stellar 2026 protocol feature status — SealQuote
+# Earlier test network run (kept for reference)
 
-Last verified: 2026-12-26.
-Status values: `verified on testnet`, `tested`, `implemented local-sim`, `blocked`, `not applicable`.
+This is the record of an earlier run on the Stellar test network, where two
+dealers sealed, opened and settled an auction. For the latest run, with three
+dealers, see [`STELLAR_2026.md`](STELLAR_2026.md).
 
-## Live Stellar Testnet Deployment
+In plain words: the rules program was deployed to Stellar's practice network
+(play money only). Two dealers sealed offers, one opened theirs honestly and
+the other tried to change it and was rejected, the honest one won, a stale
+price caused the trade to be refused, and a fresh price let both sides of the
+trade go through together. A second request timed out and the business got all
+its money back.
+
+## What was deployed
 
 - **Network:** Stellar Testnet (`https://soroban-testnet.stellar.org`)
 - **Contract ID:** [`CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G`](https://stellar.expert/explorer/testnet/contract/CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G)

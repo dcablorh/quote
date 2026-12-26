@@ -1,50 +1,68 @@
-# Architecture
+# How SealQuote is put together
+
+This page explains the parts of the project in plain words.
+
+## The pieces
+
+| Part | What it does |
+| --- | --- |
+| `apps/web` | The website people see and the server routes (`/api/*`) behind it. |
+| `apps/worker` | A background checker that reads the saved records and complains if they break the rules. |
+| `packages/domain` | The shared rulebook: money maths, the sealing fingerprint, winner choice, deadline phases, price check, permissions. Pure code with no screen or database. |
+| `packages/stellar` | Two ledgers behind one shape: the pretend ledger used by the browser demo, and a connector to the real Stellar test network. |
+| `packages/ui` | Shared screens and colours. No business rules. |
+| `contracts/sealquote` | The Rust program that enforces the rules on Stellar. |
+| `tests/e2e` | Tests that call the running website's API from start to finish. |
+
+## How a click flows through the system
 
 ```
- Browser (Next.js App Router pages + client components)
-   │  session cookie (demo directory), JSON fetch
-   ▼
- apps/web  ── route handlers (/api/*) ── service layer (authz, validation, audit, idempotency)
-   │                                          │
-   │                                          ├─ packages/domain  (schemas, money, commitment, ranking, oracle, permissions, state)
-   │                                          ├─ packages/stellar (LocalLedger: state machine, escrow, events, oracle snapshot)
-   │                                          └─ file-backed store (.data/store.json)
-   ▼
- apps/worker  (reconciliation job: invariants, duplicates, exception queue)
- packages/ui  (tokens-driven components, no business logic)
- contracts/sealquote (Soroban Rust reference implementation — uncompiled)
- docs/        (ADRs, status ledger, compatibility, trust model, runbook)
- tests/e2e    (API end-to-end against a running server)
+Browser
+  → sends a request with a session cookie to the website
+  → the server checks who you are and what you are allowed to do
+  → the shared rules check the input and the trade maths
+  → the ledger locks money, enforces time windows, checks seals, settles both sides or nothing
+  → the result is saved to disk and an audit note is written
 ```
 
-## Request path
-1. `currentActor()` reads the `sq_session` cookie and resolves a seeded member. API routes require a member (401 otherwise).
-2. The service layer checks the role permission (`packages/domain/src/permissions.ts`), tenant visibility and input schemas before calling the ledger.
-3. `LocalLedger` enforces status, ledger-time windows, escrow, commitment verification and atomic settlement. It appends signed-by-hash ledger events with monotonic sequences.
-4. State is written atomically via temp file rename. The worker reconciles the store against invariants.
+1. The server reads the `sq_session` cookie to find which demo member you are.
+   With no cookie, you are shown as the treasury trader only in the browser demo.
+2. The server checks your role and that you belong to the right organisation
+   before doing anything.
+3. The ledger refuses moves that break the rules: wrong step, wrong time,
+   seal does not match, not enough money, price too old.
+4. The whole result is written to the data file in one go, so a crash cannot
+   leave half a trade saved. The worker re-checks the file afterwards.
 
-## Data model
+The website demo uses a file on disk (`.data/store.json`) as its ledger. The
+real Stellar rules live in the Rust program and are exercised through `/testnet`
+and the live deployment recorded in `docs/STELLAR_2026.md`.
 
-| Entity | Where | Notes |
+## What is stored
+
+| Thing | Where | Notes |
 | --- | --- | --- |
-| organization, member | store | seeded; admin/trader/risk/approver/maker roles |
-| counterparty | store | per organization, approved/pending |
-| riskLimit | store | per org + asset, checked at RFQ creation |
-| rfq | ledger.rfqs | immutable terms after open, deadlines, status, winner, settlement |
-| commitment | rfq.commits | commitment hex, commit sequence, status, revealed amount (never before reveal) |
-| collateral escrow | ledger.escrows | purpose, party, asset, amount, status |
-| settlement | rfq.settlement | tx hash, ledger sequence, fee, net receive |
-| oracle snapshot | ledger.oracle + rfq.creationOracle | fixture source labelled not live |
-| ledger event | ledger.events | network, contract, tx hash, sequence, index, type, payload |
-| audit event | store.audit | actor, org, action, entity, outcome, detail, timestamp |
-| idempotency | store.idempotency | actor + key → stored response |
+| Organisations, people, role | saved data file | admin, trader, risk, approver, dealer |
+| Approved counterparties | saved data file | per organisation |
+| Risk limits | saved data file | per organisation and asset |
+| Requests (RFQs) | ledger | terms are frozen once opened |
+| Sealed offers | ledger | only the fingerprint until opened; opened price only after opening |
+| Locked money (escrow) | ledger | who, which asset, how much, why |
+| Settlement | ledger | hash, ledger number, fee, net amount |
+| Reference price | ledger | labelled as a sample, not live |
+| Audit trail | saved data file | who did what, when, and whether it worked |
 
-PostgreSQL DDL mirroring these entities is in `apps/web/db/migrations/0001_init.sql` (not executed in this environment).
+A PostgreSQL version of the same tables exists in
+`apps/web/db/migrations/0001_init.sql`, but the running app does not use it yet.
 
-## Trust boundaries
-- Browser is untrusted; the salt never reaches the server until reveal.
-- API authorization is independent of any future contract authorization.
-- The local-sim ledger is trusted as the single source of phase, escrow and balances in this build.
-- The worker is read-only.
+## What is trusted
 
-See `docs/TRUST_MODEL.md` for threats and recovery.
+- The browser is not trusted. A dealer's secret code never leaves their browser
+  until they open their offer.
+- The website's login check and the Stellar program's own permission checks are
+  separate. Neither one is allowed to do the other's job.
+- The pretend ledger is trusted to say which step a request is in and how much
+  money is locked, because it is the only ledger in the browser demo.
+- The worker only reads; it never changes data.
+
+More on safety and recovery: [`TRUST_MODEL.md`](TRUST_MODEL.md).
