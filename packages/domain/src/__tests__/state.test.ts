@@ -45,11 +45,16 @@ describe("state machine", () => {
   });
 
   it("settled and closed states reject all mutating actions", () => {
-    for (const status of ["settled", "closed", "refundable"] as const) {
+    for (const status of ["settled", "closed"] as const) {
       const s = { ...rfq, status };
       for (const action of ["commit", "reveal", "finalize", "settle", "expire", "refund", "cancel"] as const) {
         expect(canPerform(s, action, 1500)).toBe(false);
       }
+    }
+    const refundable = { ...rfq, status: "refundable" as const };
+    expect(canPerform(refundable, "refund", 1500)).toBe(true);
+    for (const action of ["commit", "reveal", "finalize", "settle", "expire", "cancel"] as const) {
+      expect(canPerform(refundable, action, 1500)).toBe(false);
     }
   });
 

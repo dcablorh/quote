@@ -1,111 +1,58 @@
 # SealQuote
 
-Sealed-bid RFQ and atomic two-leg settlement for fixed-size asset exchanges on Stellar. A treasury locks a sell asset, eligible makers commit sealed quotes, reveal after close, the best eligible quote wins deterministically, and both legs settle atomically.
+Sealed-bid, privacy-preserving institutional RFQ settlement on Stellar Soroban.
 
-> **Current release status:** working P0 vertical slice on a **local-sim** ledger. The header and pages label every screen `LOCAL-SIM · simulated`. The Soroban contract source is written but **not compiled or tested** (no Rust toolchain in the authoring environment) and **no Stellar testnet deployment or transaction exists**. See `docs/BUILD_STATUS.md` for the requirement ledger.
+Takers post fixed-sell RFQs and escrow their sell asset; eligible market makers submit two-level BN254 Poseidon quote commitments with locked collateral; quotes stay hidden until the reveal window; a deterministic tie-break selects the winner (highest receive amount, then earliest commit sequence, then maker field — never reveal order); settlement executes both legs atomically after an oracle freshness and deviation check; non-reveals, altered reveals, and settlement defaults are slashed automatically.
 
-## What works today
+## Live Demo & Testnet Verification
 
-- Fixed-sell RFQ ticket with validation, risk-limit enforcement, reserve/fee preview and frozen terms.
-- Poseidon (BN254) commit-reveal with domain separation over network, contract, RFQ, maker, assets, amounts and a 31-byte client-side salt.
-- Maker desk: client-side salt generation, poseidon commitment, local receipt with backup download and reveal warning.
-- Ledger-time windows (commit / reveal / grace), deterministic winner ranking, minimum receive and tie-break.
-- Escrow accounting, non-reveal and winner-default penalties, atomic settlement with rollback, refunds.
-- Oracle guard: stale/missing/deviating reference feed pauses settlement without moving funds.
-- Terminal, maker desk, collateral, risk, analytics, settings and developers pages; dark default and light theme.
-- Authenticated JSON API with role permissions, audit log, idempotent RFQ creation and cursor events.
-- Worker reconciliation job.
+- **Live Web App:** [https://sealquote-one.vercel.app](https://sealquote-one.vercel.app) (Developers & Testnet verification panel: [`/developers`](https://sealquote-one.vercel.app/developers), live RPC status: [`/api/testnet`](https://sealquote-one.vercel.app/api/testnet))
 
-## Stack
+The Soroban contract (`contracts/sealquote/src/lib.rs`) is compiled, tested (7/7 Rust unit tests), and deployed on **Stellar Testnet**:
 
-pnpm workspaces + TypeScript 5.9, Next.js 16.5 (App Router) + React 19, Tailwind CSS 4 with CSS variables, Zod 4, Vitest 5, poseidon-lite 0.3, @noble/hashes 2, @stellar/stellar-sdk 17.5 (pinned, not yet used by a live adapter), Rust Soroban contract source (`soroban-sdk 30.0.0`), PostgreSQL migration SQL, Docker Compose for Postgres. Decisions: `docs/ADR/`.
+- **Contract ID:** [`CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G`](https://stellar.expert/explorer/testnet/contract/CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G)
+- **WASM SHA-256:** `646cb1bd87af4c7545ddaf13d6dc95d5a1ff2e97601b0b1b0cc1e47f2d2190dd` (67,931 bytes optimized)
+- **Testnet SAC Tokens:** `tUSDC` (`CAZS2IQB...OBS`), `tEURC` (`CDUW7VSM...AH5`), `tCOL` (`CDKQMQIV...RJQ`)
+- **Verified On-Chain Runs:** 10 confirmed Testnet transactions + 1 verified on-chain oracle-staleness rejection (`Error(Contract, #10)`) covering:
+  - **RFQ #1:** `open_rfq` → 2x `commit` (TS-computed Poseidon hashes matching on-chain `compute_commitment` bit-for-bit) → valid `reveal` (`true`) + altered `reveal` (`false`) → `finalize` (winner selected, altered maker slashed 20% collateral) → stale-oracle `settle` rejected → fresh-oracle atomic `settle` with exact fee conservation.
+  - **RFQ #2:** `open_rfq` → `expire` → `refund` with 100% escrow conservation.
+- Full tx hashes and explorer links are recorded in `docs/STELLAR_2026.md` and rendered live at `/developers` and `GET /api/testnet`.
 
-## Clean-clone setup
+## Architecture & Workspace
 
-Requirements: Node >= 22 (tested on 26.15.1), pnpm 10 (or use `npx pnpm@10.26.0`).
+- `contracts/sealquote/` — Soroban Rust contract (Protocol 30 baseline, `soroban-sdk 30.1.0`, `soroban-poseidon v30.0.0`).
+- `packages/domain/` — Canonical two-level BN254 Poseidon commitments (`poseidon5` + `poseidon5` → `poseidon2`), checked `i128` math, state machine, deterministic ranking, oracle guard, and RBAC.
+- `packages/stellar/` — `LocalLedger` simulator for instant multi-role web demos + `SorobanTestnetClient` live RPC adapter (`@stellar/stellar-sdk 17.5.0`).
+- `packages/ui/` — Shared React UI primitives.
+- `apps/web/` — Next.js 16 desk (`/terminal`, `/maker`, `/rfqs/new`, `/collateral`, `/risk`, `/analytics`, `/developers`, `/settings`) and HTTP API (`/api/*`, including live `/api/testnet`).
+- `apps/worker/` — Reconciliation job verifying ledger state invariants.
 
-```bash
-git clone https://github.com/dcablorh/quote.git sealquote
-cd sealquote
-npx pnpm@10.26.0 install
-npx pnpm@10.26.0 --filter @sealquote/web build
-npx pnpm@10.26.0 --filter @sealquote/web start     # http://localhost:3100
-```
-
-Optional environment: copy `.env.example` to `.env` (no real secrets are needed for local-sim). Data is stored in `apps/web/.data/store.json`; delete it or run `node scripts/seed.mjs` to reseed.
-
-Select a member from the top bar to act as treasury trader, risk officer, approver, admin or one of three makers. With no cookie the app renders as the seeded treasury trader; this is demo directory auth, not production authentication.
-
-## Tests
+## Quick Start
 
 ```bash
-npx pnpm@10.26.0 --filter @sealquote/domain test    # 30 tests: money, commitment, ranking, state, oracle, economics
-npx pnpm@10.26.0 --filter @sealquote/stellar test   # 18 tests: escrow, commit-reveal, settlement, penalties, oracle, conservation
-npx pnpm@10.26.0 --filter @sealquote/worker test    # reconciliation invariants
-npx pnpm@10.26.0 -r --if-present typecheck
-node scripts/lint.mjs                               # secret scan + typecheck
-# with the web server running on :3100:
-npx pnpm@10.26.0 --filter @sealquote/e2e test       # 12 API end-to-end tests
-node scripts/smoke.mjs
-node scripts/contract-test.mjs                      # blocked without cargo
-node scripts/testnet-deploy.mjs                     # fails closed
+pnpm install
+pnpm --filter @sealquote/domain test
+pnpm --filter @sealquote/stellar test
+pnpm --filter @sealquote/worker test
+pnpm --filter @sealquote/web build
+pnpm --filter @sealquote/web start     # http://localhost:3100
+pnpm --filter @sealquote/e2e test      # run while web server is up
+node scripts/lint.mjs
 ```
 
-Latest verified results are recorded in `docs/BUILD_STATUS.md`.
+### Soroban Contract
 
-## Repository map
-
-```
-apps/web          Next.js app: terminal, RFQ ticket, maker desk, collateral, risk, analytics, settings, developers, /api
-apps/worker       reconciliation job (ledger event/escrow invariants, exception queue)
-packages/domain   schemas, integer money, state machine, Poseidon commitment, ranking, oracle guard, permissions
-packages/stellar  ledger types + LocalLedger (local-sim adapter)
-packages/ui       design tokens and components
-contracts/sealquote  Rust Soroban reference contract (uncompiled)
-tests/e2e         API end-to-end tests
-scripts           lint, smoke, seed, contract-test, testnet-deploy
-docs              BUILD_STATUS, ADRs, ARCHITECTURE, COMPATIBILITY, STELLAR_2026, TRUST_MODEL, RUNBOOK, DEMO
+```bash
+cd contracts/sealquote
+cargo test
+stellar contract build
 ```
 
-## Architecture (short)
+## Honest Disclosures & Limitations
 
-```
-Browser ── /api/* route handlers ── service layer (authz, Zod, audit, idempotency)
-                                        ├── packages/domain (pure rules)
-                                        ├── packages/stellar LocalLedger (escrow, windows, atomic settlement, events)
-                                        └── .data/store.json (file-backed store)
-apps/worker ── reads store, checks invariants
-```
-
-Full diagram and data model: `docs/ARCHITECTURE.md`.
-
-## Design direction
-
-Restrained dark trading workstation: canvas `#101722`, surface `#172232`, ink `#EDF2FA`, accent `#80A8FF`, muted `#A5B2C6`, border `#2C3B50`; green/red reserved for outcomes. 232px sidebar, compact top bar, 1440px max width, 12px card radius, 44px touch targets, tabular numerals for money, UTC deadlines, visible network and oracle labels, reduced-motion support.
-
-## Contract IDs and network
-
-- Network: `local-sim` (simulated ledger; no Stellar transactions are submitted).
-- Ledger/contract identifier: `local-sim:sealquote-core`.
-- Testnet contract ID: none — deployment blocked (see `docs/RUNBOOK.md` and `docs/STELLAR_2026.md`).
-
-## Protocol feature panel
-
-`/developers` shows Poseidon commitments (implemented local-sim), CAP-82 checked arithmetic (implemented off-chain), and blocked items: contract compilation/testnet deploy, CAP-88 millisecond timestamps, CAP-71 delegation, CAP-87 ML-DSA. Details: `docs/STELLAR_2026.md`.
-
-## Demo and evidence
-
-- Demo script: `docs/DEMO.md`.
-- Requirement ledger and verified commands: `docs/BUILD_STATUS.md`.
-- Screenshot evidence (local-sim terminal): `.freepi/screenshots/terminal-desktop-*.png` (repo-local, may be gitignored).
-
-## Known limitations
-
-- Local-sim only; no testnet transaction evidence.
-- Soroban contract is uncompiled source; `finalize` winner loop is incomplete.
-- On-chain commitment arity differs from the TS Poseidon10 construction (see `docs/COMPATIBILITY.md`).
-- Demo authentication (seeded members + httpOnly SameSite=Strict cookie); no rate limiting, CSRF token, or outbound signed webhooks.
-- localStorage salt storage is not encrypted; download the backup.
-- PostgreSQL migration and Docker Compose are provided but not executed; runtime uses a JSON file store.
-- Playwright browser tests and automated accessibility audit have not been run.
-- No independent security or legal review; no live trading or real funds.
+- **Interactive web desk mode:** The multi-role web desk runs against the `local-sim` ledger adapter (visibly badged in the UI) so judges can switch between Taker, 3 Makers, Risk Officer, and Admin without needing 5 browser wallets. Live Stellar Testnet contract verification and RPC health are exposed on `/developers` and `GET /api/testnet`.
+- **Reference oracle:** In `local-sim`, the reference price is a fixture visibly labelled `fixture — not live`. On-chain `settle` enforces freshness (`oracle_max_age`) and deviation (`oracle_max_dev_bps`) against caller-supplied observations; a decentralized on-chain price oracle integration is a P1 item.
+- **Persistence & auth:** Runtime uses a file-backed JSON store (`/tmp/sealquote-data` on Vercel) and seeded demo sessions; the PostgreSQL migration (`apps/web/db/migrations/0001_init.sql`) and Docker Compose are provided as reference artifacts and not wired into the runtime.
+- **Salt storage:** Client-side salts in the browser use `localStorage` (unencrypted) with JSON backup export.
+- **P1 protocol items (explicitly unimplemented):** CAP-71 delegated authorization, CAP-87 ML-DSA mandates, CAP-88 millisecond timestamps, CAP-78 storage TTL bump policy, outbound HMAC webhook delivery, and Playwright browser tests.
+- **Mainnet:** Testnet and local-sim only; not audited for production or real funds.

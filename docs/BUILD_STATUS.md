@@ -51,7 +51,7 @@ Legend: **implemented** = code complete and exercised by automated tests listed;
 - Demo authentication is a seeded member directory plus a cookie. It is not production auth.
 - Store persistence is a single-process JSON file. Postgres/Drizzle repository is not wired.
 - No Playwright browser test suite has been executed.
-- On-chain commitment arity must be reconciled with `soroban-poseidon` v30 limits before contract tests are trusted (see `docs/COMPATIBILITY.md`).
+- Soroban contract compiled (67.9 KB WASM), 7/7 Rust unit tests passing, cross-language Poseidon BN254 vector verified bit-for-bit, and deployed to Stellar Testnet (`CBLIVKTXP72WPFUY6YKES6EM3HQIPGBJAK45GFD6YFHDULND6XMGVM6G`) with 10 confirmed transactions + 1 verified on-chain oracle-staleness rejection (see `docs/STELLAR_2026.md`).
 
 ## Phase status
 

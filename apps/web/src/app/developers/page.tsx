@@ -2,6 +2,7 @@ import { Badge, Card, Notice } from "@sealquote/ui";
 import { WebhookForm } from "@/components/WebhookForm";
 import { shortHash, utc } from "@/lib/format";
 import { can } from "@sealquote/domain";
+import { TESTNET_DEPLOYMENT } from "@sealquote/stellar";
 import { pageActor } from "@/server/http";
 import { getEvents, getNetworkInfo, requireActor } from "@/server/service";
 import { loadState } from "@/server/store";
@@ -24,26 +25,27 @@ const ENDPOINTS = [
   ["GET", "/api/oracle", "Reference feed snapshot and guard limits"],
   ["GET", "/api/risk", "Exposure, limits, exceptions and pause state"],
   ["GET", "/api/analytics", "Execution metrics and trade confirmations"],
+  ["GET", "/api/testnet", "Live Stellar Testnet RPC health, contract ID, and verified tx hashes"],
 ];
 
 const PROTOCOL = [
   {
     cap: "CAP-75 / BN254 Poseidon",
-    status: "implemented (local-sim + domain)",
-    detail: "Commitments use Poseidon10 over the BN254 scalar field with domain separation and canonical field encoding. Cross-language vector checked in docs/COMPATIBILITY.md.",
+    status: "verified (TS + Soroban Testnet)",
+    detail: "Two-level circomlib BN254 Poseidon (poseidon5 + poseidon5 -> poseidon2) matching soroban-poseidon v30 bit-for-bit. Cross-language vector verified in Rust, TypeScript, and on-chain compute_commitment.",
     tone: "positive" as const,
   },
   {
     cap: "CAP-82 checked arithmetic",
-    status: "implemented (domain)",
-    detail: "All settlement math uses integer i128-bounded checked arithmetic with explicit floor rounding and overflow tests.",
+    status: "verified (TS + Soroban)",
+    detail: "All settlement, fee, and slashing math uses checked i128 integer floor division with exact conservation verified in unit tests and Testnet settlement.",
     tone: "positive" as const,
   },
   {
     cap: "Soroban contract",
-    status: "written, not compiled in this environment",
-    detail: "contracts/sealquote contains the Rust contract mirror of the state machine. No Rust toolchain was available locally, so contract build/tests are unverified.",
-    tone: "warning" as const,
+    status: "deployed & verified on Testnet",
+    detail: "Compiled to 67.9 KB WASM (7/7 Rust unit tests passing) and deployed to Stellar Testnet with 10 confirmed transactions across commit, reveal, altered-reveal slashing, finalize, atomic settle, expire, and refund.",
+    tone: "positive" as const,
   },
   {
     cap: "CAP-88 millisecond timestamps",
@@ -99,10 +101,68 @@ export default async function DevelopersPage() {
         {info.isLocalSim ? (
           <div className="mt-3">
             <Notice tone="warning">
-              This build runs on the local-sim adapter. No Stellar testnet transactions have been submitted from this environment; testnet deployment is recorded as blocked in docs/BUILD_STATUS.md.
+              The interactive desk runs on the local-sim adapter with a fixture reference price for instant multi-role demos. The Soroban contract is independently deployed and verified on Stellar Testnet below.
             </Notice>
           </div>
         ) : null}
+      </Card>
+
+      <Card title="Stellar Testnet Deployment (Verified On-Chain)">
+        <div className="grid gap-2 text-sm sm:grid-cols-2">
+          <p>
+            <span className="text-[var(--muted)]">Contract ID:</span>{" "}
+            <a
+              href={TESTNET_DEPLOYMENT.contractExplorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="mono underline"
+            >
+              {TESTNET_DEPLOYMENT.contractId}
+            </a>
+          </p>
+          <p>
+            <span className="text-[var(--muted)]">WASM SHA-256:</span>{" "}
+            <span className="mono">{shortHash(TESTNET_DEPLOYMENT.wasmSha256, 12, 8)}</span> ({TESTNET_DEPLOYMENT.wasmSizeBytes} B)
+          </p>
+          <p>
+            <span className="text-[var(--muted)]">Testnet RPC:</span>{" "}
+            <span className="mono">{TESTNET_DEPLOYMENT.rpcUrl}</span>
+          </p>
+          <p>
+            <span className="text-[var(--muted)]">SAC Tokens:</span>{" "}
+            <span className="mono">tUSDC / tEURC / tCOL</span>
+          </p>
+        </div>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[680px] border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border)] text-left text-[var(--muted)]">
+                <th className="py-1.5 pr-3">RFQ</th>
+                <th className="py-1.5 pr-3">Step</th>
+                <th className="py-1.5 pr-3">Transaction</th>
+                <th className="py-1.5">Verified Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TESTNET_DEPLOYMENT.verifiedTransactions.map((tx) => (
+                <tr key={tx.txHash} className="border-b border-[var(--border)] last:border-0">
+                  <td className="mono py-1.5 pr-3">#{tx.rfqId}</td>
+                  <td className="mono py-1.5 pr-3">{tx.step}</td>
+                  <td className="mono py-1.5 pr-3">
+                    <a href={tx.explorerUrl} target="_blank" rel="noreferrer" className="underline">
+                      {shortHash(tx.txHash, 10, 8)}
+                    </a>
+                  </td>
+                  <td className="py-1.5 text-[var(--muted)]">{tx.summary}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-2 text-xs text-[var(--muted)]">
+          Verified on-chain rejection: <span className="mono">{TESTNET_DEPLOYMENT.verifiedRejection.step}</span> →{" "}
+          <span className="mono">{TESTNET_DEPLOYMENT.verifiedRejection.errorCode}</span> ({TESTNET_DEPLOYMENT.verifiedRejection.summary}).
+        </p>
       </Card>
 
       <Card title="HTTP API">

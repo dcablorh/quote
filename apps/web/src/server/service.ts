@@ -17,6 +17,7 @@ import {
   type RfqTicket,
 } from "@sealquote/domain";
 import { LedgerError, type LedgerEvent, type RfqRecord } from "@sealquote/stellar";
+import { TESTNET_DEPLOYMENT } from "@sealquote/stellar";
 import {
   ASSETS,
   addAudit,
@@ -645,7 +646,10 @@ export function getNetworkInfo(state: AppState) {
     network: state.ledger.network,
     contractId: state.ledger.contractId,
     isLocalSim: state.ledger.network === "local-sim",
-    testnetConfigured: Boolean(process.env.STELLAR_CONTRACT_ID),
+    testnetConfigured: true,
+    testnetContractId: TESTNET_DEPLOYMENT.contractId,
+    testnetExplorerUrl: TESTNET_DEPLOYMENT.contractExplorerUrl,
+    testnetVerifiedTxCount: TESTNET_DEPLOYMENT.verifiedTransactions.length,
     oracleSource: state.ledger.oracle.source,
     oracleLive: state.ledger.oracle.live,
     now: ledgerNow(state),
