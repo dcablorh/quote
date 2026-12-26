@@ -72,6 +72,8 @@ pub struct Rfq {
     pub fee_bps: u32,
     pub non_reveal_bps: u32,
     pub default_bps: u32,
+    pub eligible_makers: Vec<Address>,
+    pub oracle: Address,
     pub oracle_price: i128,
     pub oracle_obs_at: u64,
     pub oracle_max_age: u64,
@@ -104,14 +106,6 @@ pub enum DataKey {
 
 #[contract]
 pub struct SealQuote;
-
-fn checked_mul_div(a: i128, b: i128, d: i128) -> Result<i128, Error> {
-    if d <= 0 {
-        return Err(Error::Overflow);
-    }
-    let product = a.checked_mul(b).ok_or(Error::Overflow)?;
-    Ok(product / d)
-}
 
 fn checked_bps(amount: i128, bps: u32) -> Result<i128, Error> {
     let bps = i128::from(bps);
@@ -235,7 +229,8 @@ impl SealQuote {
         fee_bps: u32,
         non_reveal_bps: u32,
         default_bps: u32,
-        oracle_price: i128,
+        eligible_makers: Vec<Address>,
+        oracle: Address,
         oracle_max_age: u64,
         oracle_max_dev_bps: u32,
     ) -> Result<(), Error> {
@@ -243,7 +238,7 @@ impl SealQuote {
         if env.storage().persistent().has(&DataKey::Rfq(rfq_id)) {
             return Err(Error::AlreadyExists);
         }
-        if sell_amount <= 0 || min_receive <= 0 || maker_collateral <= 0 || oracle_price <= 0 {
+        if sell_amount <= 0 || min_receive <= 0 || maker_collateral <= 0 {
             return Err(Error::InvalidState);
         }
         if sell_token == buy_token || fee_bps > 500 || non_reveal_bps > 5000 || default_bps > 5000 {
@@ -251,6 +246,21 @@ impl SealQuote {
         }
         if commit_seconds == 0 || reveal_seconds == 0 || grace_seconds == 0 {
             return Err(Error::InvalidState);
+        }
+        if eligible_makers.is_empty()
+            || eligible_makers.len() > MAX_MAKERS
+            || oracle == taker
+            || oracle_max_age == 0
+            || oracle_max_dev_bps > 10_000
+        {
+            return Err(Error::InvalidState);
+        }
+        let mut seen = Vec::new(&env);
+        for maker in eligible_makers.iter() {
+            if maker == taker || maker == oracle || seen.contains(&maker) {
+                return Err(Error::MakerNotEligible);
+            }
+            seen.push_back(maker);
         }
         let now = env.ledger().timestamp();
         let commit_end = now.checked_add(commit_seconds).ok_or(Error::Overflow)?;
@@ -275,8 +285,10 @@ impl SealQuote {
             fee_bps,
             non_reveal_bps,
             default_bps,
-            oracle_price,
-            oracle_obs_at: now,
+            eligible_makers,
+            oracle,
+            oracle_price: 0,
+            oracle_obs_at: 0,
             oracle_max_age,
             oracle_max_dev_bps,
             status: Status::Open,
@@ -305,7 +317,7 @@ impl SealQuote {
         if env.storage().persistent().has(&key) {
             return Err(Error::DuplicateCommit);
         }
-        if maker == rfq.taker {
+        if !rfq.eligible_makers.contains(&maker) {
             return Err(Error::MakerNotEligible);
         }
         let mut makers = committed_makers(&env, rfq_id);
@@ -450,37 +462,74 @@ impl SealQuote {
         release_bid_collateral(&env, &rfq, &participant, &mut bid, &key)
     }
 
-    /// Settle both legs atomically. Requires the current reference price for the
-    /// oracle guard; caller supplies an observed price and timestamp.
-    pub fn settle(
+    /// Publish a price in buy base units per 10^7 sell base units.
+    pub fn publish_price(
         env: Env,
         rfq_id: u64,
-        reference_price: i128,
+        price: i128,
         observed_at: u64,
     ) -> Result<(), Error> {
+        let mut rfq = get_rfq(&env, rfq_id)?;
+        rfq.oracle.require_auth();
+        let now = env.ledger().timestamp();
+        if !matches!(rfq.status, Status::Open | Status::Finalized) || now >= rfq.grace_end {
+            return Err(Error::InvalidState);
+        }
+        if price <= 0
+            || observed_at > now
+            || now - observed_at > rfq.oracle_max_age
+            || (rfq.oracle_price > 0 && observed_at <= rfq.oracle_obs_at)
+        {
+            return Err(Error::OracleStale);
+        }
+        rfq.oracle_price = price;
+        rfq.oracle_obs_at = observed_at;
+        put_rfq(&env, rfq_id, &rfq);
+        Ok(())
+    }
+
+    /// Settle both legs against the authenticated, fresh reference price.
+    pub fn settle(env: Env, rfq_id: u64) -> Result<(), Error> {
         let mut rfq = get_rfq(&env, rfq_id)?;
         let now = env.ledger().timestamp();
         if rfq.status != Status::Finalized || now >= rfq.grace_end {
             return Err(Error::InvalidState);
         }
-        if observed_at > now || now - observed_at > rfq.oracle_max_age {
+        if rfq.oracle_price == 0
+            || rfq.oracle_obs_at > now
+            || now - rfq.oracle_obs_at > rfq.oracle_max_age
+        {
             return Err(Error::OracleStale);
         }
         let winner = rfq.winner.clone().ok_or(Error::InvalidState)?;
+        winner.require_auth();
         let receive = rfq.winner_receive;
         let fee = checked_bps(receive, rfq.fee_bps)?;
         let net = receive.checked_sub(fee).ok_or(Error::Overflow)?;
-        let reference_receive = checked_mul_div(rfq.sell_amount, reference_price, 10_000_000)?;
-        if reference_receive > 0 {
-            let diff = if net >= reference_receive {
-                net - reference_receive
-            } else {
-                reference_receive - net
-            };
-            let dev_bps = checked_mul_div(diff, 10_000, reference_receive)?;
-            if dev_bps > rfq.oracle_max_dev_bps as i128 {
-                return Err(Error::OracleDeviation);
-            }
+        let sell = U256::from_u128(&env, rfq.sell_amount as u128);
+        let price = U256::from_u128(&env, rfq.oracle_price as u128);
+        let reference = sell
+            .checked_mul(&price)
+            .ok_or(Error::Overflow)?
+            .checked_div(&U256::from_u32(&env, 10_000_000))
+            .ok_or(Error::Overflow)?;
+        if reference == U256::from_u32(&env, 0) {
+            return Err(Error::OracleDeviation);
+        }
+        let net_units = U256::from_u128(&env, net as u128);
+        let diff = if net_units >= reference {
+            net_units.sub(&reference)
+        } else {
+            reference.sub(&net_units)
+        };
+        let deviation = diff
+            .checked_mul(&U256::from_u32(&env, 10_000))
+            .ok_or(Error::Overflow)?;
+        let limit = reference
+            .checked_mul(&U256::from_u32(&env, rfq.oracle_max_dev_bps))
+            .ok_or(Error::Overflow)?;
+        if deviation > limit {
+            return Err(Error::OracleDeviation);
         }
         // Winner funds the buy leg into the contract.
         token_transfer_in(&env, &rfq.buy_token, &winner, receive);
@@ -530,6 +579,7 @@ impl SealQuote {
 
 #[cfg(test)]
 mod tests {
+    extern crate std;
     use super::*;
     use soroban_sdk::{
         testutils::{Address as _, Ledger},
@@ -542,21 +592,39 @@ mod tests {
         })
     }
 
-    fn setup(env: &Env) -> (Address, Address, Address) {
+    fn setup(env: &Env, makers: &Vec<Address>) -> (Address, Address, Address) {
         env.mock_all_auths();
         env.ledger().set_timestamp(1_000);
         let taker = Address::generate(env);
         let sell = env
             .register_stellar_asset_contract_v2(taker.clone())
             .address();
-        let buy = env
-            .register_stellar_asset_contract_v2(taker.clone())
-            .address();
+        let buy_asset = env.register_stellar_asset_contract_v2(taker.clone());
+        buy_asset
+            .issuer()
+            .set_flag(soroban_sdk::testutils::IssuerFlags::RevocableFlag);
+        let buy = buy_asset.address();
         StellarAssetClient::new(env, &sell).mint(&taker, &1_000);
         let contract = env.register(SealQuote, ());
         SealQuoteClient::new(env, &contract).open_rfq(
-            &1, &taker, &sell, &buy, &1_000, &100, &100, &sell, &10, &10, &10, &100, &1_000,
-            &1_000, &1_000_000, &30, &500,
+            &1,
+            &taker,
+            &sell,
+            &buy,
+            &1_000,
+            &100,
+            &100,
+            &sell,
+            &10,
+            &10,
+            &10,
+            &100,
+            &1_000,
+            &1_000,
+            makers,
+            &Address::generate(env),
+            &30,
+            &500,
         );
         (contract, taker, sell)
     }
@@ -564,13 +632,13 @@ mod tests {
     #[test]
     fn finalization_ranks_net_and_breaks_ties_by_commit_order() {
         let env = test_env();
-        let (contract, taker, sell) = setup(&env);
-        let client = SealQuoteClient::new(&env, &contract);
         let makers = [
             Address::generate(&env),
             Address::generate(&env),
             Address::generate(&env),
         ];
+        let (contract, taker, sell) = setup(&env, &Vec::from_array(&env, makers.clone()));
+        let client = SealQuoteClient::new(&env, &contract);
         let field = U256::from_u32(&env, 1);
         for (maker, receive) in makers.iter().zip([200, 200, 100]) {
             StellarAssetClient::new(&env, &sell).mint(maker, &100);
@@ -602,7 +670,7 @@ mod tests {
     #[test]
     fn unfinalized_auction_expires_at_grace_boundary_and_refunds_once() {
         let env = test_env();
-        let (contract, taker, sell) = setup(&env);
+        let (contract, taker, sell) = setup(&env, &vec![&env, Address::generate(&env)]);
         let client = SealQuoteClient::new(&env, &contract);
         env.ledger().set_timestamp(1_029);
         assert!(client.try_expire(&1).is_err());
@@ -612,5 +680,102 @@ mod tests {
         assert!(client.try_withdraw_refund(&1, &taker).is_err());
         assert_eq!(TokenClient::new(&env, &sell).balance(&taker), 1_000);
         assert_eq!(TokenClient::new(&env, &sell).balance(&contract), 0);
+    }
+    #[test]
+    fn rejects_unlisted_makers_and_finalizes_ten_bids_within_host_limits() {
+        let env = test_env();
+        let mut makers = Vec::new(&env);
+        for _ in 0..MAX_MAKERS {
+            makers.push_back(Address::generate(&env));
+        }
+        let (contract, _, sell) = setup(&env, &makers);
+        let client = SealQuoteClient::new(&env, &contract);
+        let outsider = Address::generate(&env);
+        let salt = U256::from_u32(&env, 1);
+        assert_eq!(
+            client.try_commit(&1, &outsider, &salt),
+            Err(Ok(Error::MakerNotEligible))
+        );
+        for (i, maker) in makers.iter().enumerate() {
+            let receive = 200 + i as i128;
+            StellarAssetClient::new(&env, &sell).mint(&maker, &100);
+            let hash = env.as_contract(&contract, || {
+                commitment_hash(
+                    &env,
+                    1,
+                    &get_rfq(&env, 1).unwrap(),
+                    &maker,
+                    receive,
+                    salt.clone(),
+                )
+            });
+            client.commit(&1, &maker, &hash);
+        }
+        env.ledger().set_timestamp(1_010);
+        for (i, maker) in makers.iter().enumerate() {
+            assert!(client.reveal(&1, &maker, &(200 + i as i128), &salt));
+        }
+        env.ledger().set_timestamp(1_020);
+        assert_eq!(client.finalize(&1), makers.last());
+        std::println!("{:?}", env.cost_estimate().resources());
+    }
+
+    #[test]
+    fn trusted_price_is_required_and_a_failed_second_transfer_rolls_back() {
+        let env = test_env();
+        let maker = Address::generate(&env);
+        let (contract, taker, sell) = setup(&env, &vec![&env, maker.clone()]);
+        let client = SealQuoteClient::new(&env, &contract);
+        let buy = client.get_rfq_view(&1).buy_token;
+        let buy_admin = StellarAssetClient::new(&env, &buy);
+        buy_admin.mint(&maker, &200);
+        buy_admin.mint(&taker, &1);
+        StellarAssetClient::new(&env, &sell).mint(&maker, &100);
+        let salt = U256::from_u32(&env, 1);
+        let hash = env.as_contract(&contract, || {
+            commitment_hash(
+                &env,
+                1,
+                &get_rfq(&env, 1).unwrap(),
+                &maker,
+                200,
+                salt.clone(),
+            )
+        });
+        client.commit(&1, &maker, &hash);
+        env.ledger().set_timestamp(1_010);
+        assert!(client.reveal(&1, &maker, &200, &salt));
+        env.ledger().set_timestamp(1_020);
+        client.finalize(&1);
+        assert_eq!(client.try_settle(&1), Err(Ok(Error::OracleStale)));
+        env.set_auths(&[]);
+        assert!(client.try_publish_price(&1, &1_980_000, &1_020).is_err());
+        env.mock_all_auths();
+        assert_eq!(
+            client.try_publish_price(&1, &1_980_000, &989),
+            Err(Ok(Error::OracleStale))
+        );
+        client.publish_price(&1, &1_980_000, &1_020);
+        assert_eq!(
+            client.try_publish_price(&1, &1_980_000, &1_020),
+            Err(Ok(Error::OracleStale))
+        );
+
+        buy_admin.set_authorized(&taker, &false);
+        assert!(client.try_settle(&1).is_err());
+        let buy_token = TokenClient::new(&env, &buy);
+        let sell_token = TokenClient::new(&env, &sell);
+        assert_eq!(buy_token.balance(&maker), 200);
+        assert_eq!(buy_token.balance(&contract), 0);
+        assert_eq!(buy_token.balance(&taker), 1);
+        assert_eq!(sell_token.balance(&contract), 1_100);
+        assert_eq!(client.get_phase(&1), Status::Finalized);
+
+        buy_admin.set_authorized(&taker, &true);
+        client.settle(&1);
+        assert_eq!(client.get_phase(&1), Status::Settled);
+        assert_eq!(buy_token.balance(&taker), 199);
+        assert_eq!(sell_token.balance(&maker), 1_100);
+        assert!(client.try_settle(&1).is_err());
     }
 }
