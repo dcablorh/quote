@@ -28,6 +28,8 @@ The development contract uses native Poseidon2 T=4. The network input comes
 from the ledger network ID. Contract, maker, and token inputs are SHA-256 of
 their address ScVal XDR. These 32-byte inputs are interpreted as unsigned
 big-endian integers and reduced to BN254 scalar field elements using the SDK.
-The salt must already be a canonical field element. The local-sim Poseidon10
-path needs a separate Soroban client implementation and cross-language vectors
-before wallet integration.
+The salt must already be a canonical field element. The Soroban client uses @zkpassport/poseidon2 0.6.2. Both host and TypeScript
+tests produce the same vector for RFQ 42, sell 1000, receive 200, salt 5,
+Testnet network ID, contract bytes 01 repeated, maker bytes 02 repeated,
+sell token bytes 03 repeated and buy token bytes 04 repeated:
+`0029929276677fe7cd388a8fbeb4a2d55c048c34038947364bf75d6aaccb4e820`.

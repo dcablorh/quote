@@ -13,11 +13,12 @@
   },
   "dependencies": {
     "@sealquote/domain": "workspace:*",
-    "@stellar/stellar-sdk": "17.5.0"
+    "@stellar/stellar-sdk": "17.5.0",
+    "@zkpassport/poseidon2": "0.6.2"
   },
   "devDependencies": {
+    "@types/node": "24.10.1",
     "typescript": "5.9.3",
-    "vitest": "5.1.2",
-    "@types/node": "24.10.1"
+    "vitest": "5.1.2"
   }
 }

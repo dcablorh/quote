@@ -13,3 +13,28 @@ All steps use the local-sim ledger, visibly labelled `LOCAL-SIM · simulated`. L
 
 ## Verified equivalent (automated)
 `tests/e2e/api.test.ts` runs this flow (three commitments, invalid reveal rejection, deterministic winner, atomic settlement, repeat settle rejected, no-reveal expiry and refund, cross-tenant 403, idempotent create).
+
+## Wallet-signed Testnet rehearsal
+
+Set SEALQUOTE_TESTNET_CONTRACT_ID to the deployed and verified SealQuote
+contract. Prepare two compatible seven-decimal Testnet token contracts, a
+treasury wallet, three maker wallets, and a separate reference signer. Fund
+test assets and transaction fees before the rehearsal. The wallet console
+displays a setup state until the public contract ID is configured.
+
+1. In /testnet, connect the treasury wallet and open an RFQ with the three
+   maker addresses and the reference signer. Record the finalized hash.
+2. Each maker connects independently, generates a private salt, downloads the
+   reveal backup, and signs a commitment. Store the plaintext backup privately.
+3. After the ledger enters the reveal window, each maker submits the quote and
+   salt. Include a deliberate altered quote in a dedicated recovery rehearsal.
+4. Select the winner after reveal closes. The reference signer publishes an
+   observed price denominated in buy base units per 10^7 sell base units, with
+   its observation time in Unix seconds. Use an explicitly identified demo
+   reference for rehearsal. A market feed integration remains outstanding.
+5. The winning maker signs settlement. Each eligible losing maker withdraws
+   its refund. Record each confirmed ledger, fee and transaction hash.
+6. If a submission times out, use Check transaction before signing another.
+   A recorded failure can be retried after its cause is addressed.
+
+This sequence has not been run against a deployed Testnet contract.

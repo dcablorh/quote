@@ -778,4 +778,33 @@ mod tests {
         assert_eq!(sell_token.balance(&maker), 1_100);
         assert!(client.try_settle(&1).is_err());
     }
+    #[test]
+    fn matches_typescript_testnet_commitment_vector() {
+        let env = test_env();
+        let address = |value| Address::from_string(&soroban_sdk::String::from_str(&env, value));
+        let contract = address("CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526");
+        let maker = address("GABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEJXA");
+        let (fixture, _, _) = setup(&env, &vec![&env, maker.clone()]);
+        let mut rfq = SealQuoteClient::new(&env, &fixture).get_rfq_view(&1);
+        rfq.sell_token = address("CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3");
+        rfq.buy_token = address("CACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAINCW");
+        let passphrase = soroban_sdk::Bytes::from_slice(&env, b"Test SDF Network ; September 2015");
+        env.ledger()
+            .set_network_id(env.crypto().sha256(&passphrase).to_bytes().to_array());
+        env.register_at(&contract, SealQuote, ());
+        let hash = env.as_contract(&contract, || {
+            commitment_hash(&env, 42, &rfq, &maker, 200, U256::from_u32(&env, 5))
+        });
+        assert_eq!(
+            hash.to_be_bytes(),
+            soroban_sdk::Bytes::from_array(
+                &env,
+                &[
+                    0x02, 0x99, 0x29, 0x27, 0x66, 0x77, 0xfe, 0x7c, 0xd3, 0x88, 0xa8, 0xfb, 0xeb,
+                    0x4a, 0x2d, 0x55, 0xc0, 0x48, 0xc3, 0x40, 0x38, 0x94, 0x73, 0x64, 0xbf, 0x75,
+                    0xd6, 0xaa, 0xcc, 0xb4, 0xe8, 0x20,
+                ]
+            )
+        );
+    }
 }
