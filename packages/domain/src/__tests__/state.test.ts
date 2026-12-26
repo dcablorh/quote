@@ -45,15 +45,16 @@ describe("state machine", () => {
   });
 
   it("settled and closed states reject all mutating actions", () => {
-    for (const status of ["settled", "closed", "refundable"] as const) {
+    for (const status of ["settled", "closed"] as const) {
       const s = { ...rfq, status };
-      for (const action of ["commit", "reveal", "finalize", "settle", "expire", "refund", "cancel"] as const) {
+      for (const action of ["commit", "reveal", "finalize", "settle", "mark_default", "expire", "refund", "cancel"] as const) {
         expect(canPerform(s, action, 1500)).toBe(false);
       }
     }
   });
 
-  it("refund only after expired or defaulted", () => {
+  it("allows refunds from expired, defaulted, and refundable states", () => {
+    expect(canPerform({ ...rfq, status: "refundable" }, "refund", 5000)).toBe(true);
     expect(canPerform({ ...rfq, status: "expired" }, "refund", 5000)).toBe(true);
     expect(canPerform({ ...rfq, status: "defaulted" }, "refund", 5000)).toBe(true);
     expect(canPerform({ ...rfq, status: "open" }, "refund", 5000)).toBe(false);
