@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SealQuote · Interactive walkthrough</title>
+<style>
+:root{color-scheme:light;--paper:#fff;--soft:#f7f6f4;--ink:#1a1a1d;--muted:#5c5959;--border:#dedbd6;--brand:#252427;--on:#fff;--warm:#fffbeb;--line:#efd9a1;--amber:#8b4c20;--blue:#eff6ff;--purple:#f8f2ff;--green:#176543;--red:#a12622}
+[data-theme=dark]{color-scheme:dark;--paper:#101722;--soft:#172232;--ink:#edf2fa;--muted:#a5b2c6;--border:#39485e;--brand:#a9c2ff;--on:#121a28;--warm:#30291e;--line:#6b5435;--amber:#edbf85;--blue:#1d2f45;--purple:#2d2741;--green:#69d6a6;--red:#ffa49c}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}a{color:inherit;text-decoration-color:var(--border);text-underline-offset:.2em}h1,h2,h3,p{margin:0}h1{font-size:2rem;line-height:1.15;letter-spacing:-.035em}h2{font-size:1.25rem;letter-spacing:-.02em}p+ p{margin-top:.6rem}.muted,small{color:var(--muted)}.mono{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}.stack{display:grid;gap:1.5rem}.cluster{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.top{padding:.75rem clamp(1rem,4vw,3rem);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:1rem}.brand{font-size:1.125rem;font-weight:750;text-decoration:none}.tag{display:inline-flex;align-items:center;min-height:28px;padding:0 .55rem;border:1px solid var(--line);border-radius:6px;background:var(--warm);color:var(--amber);font-size:.75rem;font-weight:650}.top button{padding-inline:.7rem}.shell{max-width:1440px;margin:auto;display:grid;grid-template-columns:218px minmax(0,1fr);min-height:calc(100vh - 68px)}nav{padding:1rem;border-right:1px solid var(--border);background:var(--soft)}nav a{display:flex;align-items:center;min-height:44px;padding:.4rem .75rem;border-radius:8px;text-decoration:none;color:var(--muted);font-size:.9rem}nav a[aria-current=page]{background:var(--warm);box-shadow:inset 2px 0 var(--amber);color:var(--ink);font-weight:700}main{padding:clamp(1rem,4vw,2.5rem);min-width:0}.landing{max-width:1120px;margin:auto}.hero{text-align:center;padding:clamp(2.5rem,7vw,6rem) .25rem clamp(1.75rem,5vw,4rem)}.hero h1{font-size:clamp(2.65rem,7vw,4.2rem);max-width:16ch;margin:.8rem auto}.hero p{max-width:56ch;margin:1rem auto 1.5rem}.hero .cluster{justify-content:center}.surface{border:1px solid var(--border);border-radius:14px;padding:clamp(1rem,3vw,1.5rem);min-width:0;box-shadow:0 1px 2px #0000000c}.surface h2{margin-bottom:.65rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.landing .example{margin:0 auto 3rem}.maker-record{padding:.55rem .8rem;border:1px solid var(--border);border-radius:9px}.maker-record:nth-child(1){background:var(--blue)}.maker-record:nth-child(2){background:var(--purple)}.maker-record:nth-child(3){background:var(--warm)}.workflow{padding-top:2rem;border-top:1px solid var(--border)}.workflow .grid{grid-template-columns:repeat(4,minmax(0,1fr))}.subhead p{margin-top:.35rem}.button,button,input,select{font:inherit}button,.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.5rem .9rem;background:var(--soft);color:var(--ink);border:1px solid var(--border);border-radius:8px;text-decoration:none;font-size:.9rem;font-weight:650;cursor:pointer;transition:background 150ms,color 150ms,transform 150ms}button:hover,.button:hover{background:var(--warm)}button:active,.button:active{transform:translateY(1px)}.primary{background:var(--brand);color:var(--on);border-color:var(--brand)}.primary:hover{background:var(--brand);opacity:.88}button:disabled{opacity:.5;cursor:not-allowed}:focus-visible{outline:2px solid var(--amber);outline-offset:3px}input,select{width:100%;min-height:44px;padding:.55rem;border:1px solid var(--border);background:var(--paper);color:var(--ink);border-radius:8px}label{display:grid;gap:.3rem;font-size:.9rem}fieldset{margin:0;border:1px solid var(--border);border-radius:10px;min-width:0;padding:1rem}legend{padding:0 .35rem;font-weight:650}.row{display:flex;justify-content:space-between;gap:.75rem;flex-wrap:wrap;padding:.55rem 0;border-bottom:1px solid var(--border)}.row:last-child{border:0}.release{color:var(--green);font-weight:650}.warning{color:var(--red)}.feedback{min-height:1.55em}.view{animation:arrive 170ms ease-out both}@keyframes arrive{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}dialog{max-width:min(420px,calc(100vw - 2rem));border:1px solid var(--border);border-radius:14px;background:var(--paper);color:var(--ink);padding:1.5rem}dialog::backdrop{background:#17161460}.skip{position:absolute;left:-1000px;z-index:3}.skip:focus{left:1rem;top:.75rem}.mobile{display:none}[hidden]{display:none!important}
+@media(max-width:900px){.workflow .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.shell{display:block}.mobile{display:inline-flex}nav{border:0;border-bottom:1px solid var(--border)}nav[data-open=false]{display:none}.grid{grid-template-columns:1fr}.top{flex-wrap:wrap}.top .cluster{gap:.4rem}}
+@media(max-width:390px){.workflow .grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<a class="skip button" href="#content">Skip to content</a>
+<header class="top">
+<a href="#home" class="brand">SealQuote</a>
+<div class="cluster"><span class="tag">Offline simulation</span><button id="theme" type="button" aria-label="Toggle color theme">Dark</button><button id="menu" class="mobile" type="button" aria-controls="nav" aria-expanded="false">Menu</button></div>
+</header>
+<div id="shell" class="shell">
+<nav id="nav" aria-label="Screens" data-open="false"></nav>
+<main id="content" tabindex="-1"><div id="app"></div><p id="feedback" class="feedback" role="status" aria-live="polite"></p></main>
+</div>
+<dialog id="confirm"><h2 id="dialog-title">Confirm action</h2><p id="dialog-copy"></p><form method="dialog" class="cluster" style="margin-top:1rem"><button value="cancel">Cancel</button><button class="primary" value="confirm">Confirm</button></form></dialog>
+<script>
+"use strict";
+const links = [["home","Landing"],["terminal","Terminal"],["new","New RFQ"],["rfq","RFQ detail"],["maker","Maker desk"],["collateral","Collateral"],["risk","Risk"],["analytics","Analytics"],["settings","Settings"],["developers","Developers"],["testnet","Testnet console"]];
+const names = ["Maker A","Maker B","Maker C"];
+const phases = ["Commit","Reveal","Grace","Expired"];
+const app = document.querySelector("#app"), nav = document.querySelector("#nav"), menu = document.querySelector("#menu"), feedback = document.querySelector("#feedback"), dialog = document.querySelector("#confirm");
+const state = { member: 0, riskLimit: 50000, index: 0, next: 2, rfqs: [] };
+function example() { return {id:1,sell:25000,minimum:22800,collateral:100,enabled:[0,1,2],phase:0,status:"Open",bids:{},winner:null,refunds:[],events:["RFQ opened · sell amount locked"]}; }
+state.rfqs.push(example());
+function current() { return state.rfqs[state.index]; }
+function money(number) { return number.toLocaleString("en-US",{maximumFractionDigits:2}); }
+function fmt(number, asset) { return money(number)+" "+asset; }
+function card(title, body) { return '<section class="surface"><h2>'+title+'</h2>'+body+'</section>'; }
+function row(label, value) { return '<div class="row"><span>'+label+'</span><strong class="mono">'+value+'</strong></div>'; }
+function button(label, action, primary=false) { return '<button type="button" data-action="'+action+'"'+(primary?' class="primary"':'')+'>'+label+'</button>'; }
+function link(label, destination, primary=false) { return '<a class="button'+(primary?' primary':'')+'" href="#'+destination+'">'+label+'</a>'; }
+function heading(title, copy) { return '<header class="subhead"><h1>'+title+'</h1><p class="muted">'+copy+'</p></header>'; }
+function plain(copy) { return '<p class="muted">'+copy+'</p>'; }
+function rules(rfq) { return row("Exact sell",fmt(rfq.sell,"USDC"))+row("Minimum receive",fmt(rfq.minimum,"EURC"))+row("Collateral per maker",fmt(rfq.collateral,"USDC"))+row("Status",rfq.status); }
+function timeline(rfq) { return '<div class="cluster">'+phases.map((phase,i)=>'<span '+(rfq.phase===i?'class="tag"':'class="muted"')+'>'+phase+'</span>').join("")+'</div>'; }
+function makerOptions() { return names.map((name,index)=>'<option value="'+index+'" '+(state.member===index?'selected':'')+'>'+name+'</option>').join(""); }
+function bids(rfq) {
+  return rfq.enabled.map(index => {
+    const bid=rfq.bids[index];
+    const value=!bid?"Awaiting commit":bid.invalid?"Invalid reveal":bid.revealed?fmt(bid.amount,"EURC"):"Commitment sealed";
+    return row(names[index],value);
+  }).join("");
+}
+const screens = {
+  home: () => '<section class="hero"><p class="tag">Fixed-size asset exchange on Stellar</p><h1>Sealed bids for treasury FX</h1><p class="muted">Request competing quotes, compare net receive, and practice settling both legs together.</p><div class="cluster">'+link("Open simulator","terminal",true)+link("Explore workflow","walkthrough")+'</div></section><section class="example grid">'+card("Illustrative RFQ",rules(example()))+'<div class="stack">'+names.map(name=>'<div class="maker-record row"><strong>'+name+'</strong><span class="muted">Commitment sealed</span></div>').join("")+'</div></section><section class="workflow stack" id="walkthrough"><h2>From request to settlement</h2><div class="grid">'+[["Open","Treasury locks the exact sell amount and sets the terms."],["Commit","Makers reserve collateral and seal their quotes."],["Reveal","Makers disclose quotes during the reveal window."],["Settle","The best eligible quote settles both legs."]].map(([title,copy])=>card(title,plain(copy))).join("")+'</div></section>',
+  terminal: () => {
+    const rfq=current();
+    return '<div class="cluster between">'+heading("Trading terminal","Review your auction blotter and the selected RFQ.")+link("New RFQ","new",true)+'</div><div class="grid">'+card("RFQ blotter",state.rfqs.map((item,index)=>'<div class="row"><span>#'+item.id+' · USDC → EURC</span>'+button(item.status,"select-"+index)+'</div>').join(""))+card("Selected RFQ #"+rfq.id,rules(rfq)+'<div class="cluster" style="margin-top:1rem">'+link("Open RFQ detail","rfq")+link("Maker desk","maker")+'</div>')+'</div>'+card("Reference price",plain("Offline fixture. No market feed or wallet is connected in this walkthrough.")+row("Reference","0.9250 EURC per USDC"));
+  },
+  new: () => heading("New sealed-bid RFQ","Review each group before locking the treasury’s simulated sell amount.")+'<form id="new-form" class="stack"><fieldset><legend>Trade terms</legend><div class="grid"><label>Sell amount (USDC)<input type="number" name="sell" min="1" value="25000" required></label><label>Minimum receive (EURC)<input type="number" name="min" min="1" value="22800" required></label></div></fieldset><fieldset><legend>Maker collateral</legend><label>Collateral per maker (USDC)<input type="number" name="collateral" min="1" value="100" required></label><p class="muted">This rehearsal invites Maker A, Maker B and Maker C. Invalid or missing reveals incur a 10% collateral charge.</p></fieldset><fieldset><legend>Auction timing</legend><p class="muted">Use the simulation clock in RFQ detail to move between commit, reveal and settlement.</p></fieldset><div><button class="primary" type="submit">Review and open RFQ</button></div></form>',
+  rfq: () => {
+    const rfq=current(), actions=[];
+    if(rfq.status==="Open" && rfq.phase<3) actions.push(button("Advance simulation clock","advance"));
+    if(rfq.status==="Open" && rfq.phase>=2) actions.push(button(rfq.phase===2?"Select winner":"Expire auction","finalize",true));
+    if(rfq.status==="Finalized") actions.push(button("Settle both legs","settle",true),button("Simulate winner default","default"));
+    if(["Settled","Expired","Defaulted"].includes(rfq.status)) actions.push(link("Review refunds","collateral",true));
+    return heading("RFQ #"+rfq.id,"USDC → EURC · Offline simulation")+card("Auction phase",timeline(rfq)+'<div class="cluster" style="margin-top:1rem">'+actions.join("")+link("Open maker desk","maker")+'</div>')+'<div class="grid">'+card("Trade terms",rules(rfq))+card("Maker activity",bids(rfq))+'</div>'+card("Auction events",'<ol>'+rfq.events.map(event=>'<li>'+event+'</li>').join("")+'</ol>');
+  },
+  maker: () => {
+    const rfq=current(), bid=rfq.bids[state.member];
+    let action=plain("No quote action is available in this phase. Check the RFQ detail for the next step.");
+    if(rfq.status==="Open" && rfq.phase===0 && !bid) action='<form id="commit-form" class="stack"><label>Quote (EURC)<input type="number" name="quote" min="1" value="'+(rfq.minimum+50*(state.member+1))+'" required></label><div><button type="submit" class="primary">Commit sealed quote</button></div></form>';
+    if(rfq.status==="Open" && rfq.phase===1 && bid && !bid.revealed && !bid.invalid) action='<form id="reveal-form" class="stack"><label>Quote to reveal (EURC)<input type="number" name="quote" min="1" value="'+bid.amount+'" required></label><div><button type="submit" class="primary">Reveal quote</button></div></form>';
+    return heading("Maker desk","Switch among three simulated maker sessions.")+'<div class="grid">'+card("Active maker",'<label>Maker session<select id="maker-select">'+makerOptions()+'</select></label>')+card("Current RFQ #"+rfq.id,timeline(rfq)+rules(rfq))+'</div>'+card("Quote console",action);
+  },
+  collateral: () => {
+    const rfq=current();
+    return heading("Collateral","Inspect reserved amounts and release eligible simulated refunds.")+card("RFQ #"+rfq.id,rfq.enabled.map(index=>{
+      const bid=rfq.bids[index], refunded=rfq.refunds.includes(index), winner=rfq.winner===index;
+      const eligible=bid&&!refunded&&["Settled","Expired","Defaulted"].includes(rfq.status)&&!(rfq.status==="Settled"&&winner);
+      return '<div class="row"><strong>'+names[index]+'</strong><span>'+(!bid?"No reserve":refunded?"Refund released":winner&&rfq.status==="Settled"?"Returned at settlement":fmt(rfq.collateral,"USDC")+" reserved")+'</span>'+(eligible?button("Release refund","refund-"+index):"")+'</div>';
+    }).join(""));
+  },
+  risk: () => heading("Risk","Review reference freshness and set the simulated desk’s exposure limit.")+'<div class="grid">'+card("Reference snapshot",row("Source","Offline fixture")+row("Rate","0.9250 EURC per USDC"))+card("Open exposure",row("Exact sell",fmt(state.rfqs.filter(item=>["Open","Finalized"].includes(item.status)).reduce((sum,item)=>sum+item.sell,0),"USDC"))+row("Limit",fmt(state.riskLimit,"USDC")))+'</div>'+card("Edit limit",'<form id="risk-form" class="stack"><label>Maximum open exposure (USDC)<input name="limit" type="number" min="1" value="'+state.riskLimit+'" required></label><div><button type="submit" class="primary">Save simulated limit</button></div></form>'),
+  analytics: () => {
+    const settled=state.rfqs.filter(item=>item.status==="Settled");
+    return heading("Execution analytics","Metrics are calculated from auctions completed in this offline session.")+'<div class="grid">'+card("Settled auctions",row("Count",settled.length))+card("Total received",row("EURC",money(settled.reduce((sum,item)=>sum+item.bids[item.winner].amount,0))))+'</div>'+card("Trade confirmations",settled.length?settled.map(item=>row("RFQ #"+item.id,fmt(item.bids[item.winner].amount,"EURC"))).join(""):plain("Settled auctions will appear here."));
+  },
+  settings: () => heading("Settings","Manage the walkthrough and its display preferences.")+card("Session controls",'<div class="cluster">'+button("Switch color theme","theme")+button("Reset simulation","reset")+'</div>'),
+  developers: () => heading("Developers","Inspect the contract stages and the boundaries of this prototype.")+'<div class="grid">'+card("Contract flow",'<ol><li>Open RFQ</li><li>Commit and reveal</li><li>Finalize the winner</li><li>Settle or release refunds</li></ol>')+card("Evidence",plain("This HTML file runs locally. Simulated actions produce no Stellar transaction hashes or fees."))+'</div>',
+  testnet: () => heading("Testnet console","This offline file previews the wallet workflow.")+card("Wallet-signed auction",plain("The connected SealQuote app uses a deployed Testnet contract to prepare and sign transactions. This standalone file has no wallet or network access.")+link("Practice the auction offline","terminal",true)),
+};
+function show(focus=false) {
+  const route=location.hash.slice(1)||"home";
+  if(route==="content") return;
+  const page=route==="walkthrough"?"home":Object.hasOwn(screens,route)?route:"home";
+  const landing=page==="home";
+  nav.hidden=landing;
+  document.querySelector("#shell").className=landing?"landing":"shell";
+  menu.hidden=landing;
+  nav.innerHTML=links.map(([key,label])=>'<a href="#'+key+'"'+(key===page?' aria-current="page"':'')+'>'+label+'</a>').join("");
+  app.className="view stack";
+  app.innerHTML=screens[page]();
+  if(route==="walkthrough") requestAnimationFrame(()=>document.getElementById("walkthrough").scrollIntoView());
+  else if(focus) { document.querySelector("#content").focus({preventScroll:true}); window.scrollTo(0,0); }
+}
+function notify(message) { feedback.textContent=message; }
+function closeMenu(focus=true) {
+  nav.dataset.open="false";menu.setAttribute("aria-expanded","false");
+  if(focus) menu.focus();
+}
+function theme() {
+  const next=document.documentElement.dataset.theme==="dark"?"light":"dark";
+  document.documentElement.dataset.theme=next;
+  document.querySelector("#theme").textContent=next==="dark"?"Light":"Dark";
+}
+async function confirm(copy) {
+  document.querySelector("#dialog-copy").textContent=copy;
+  dialog.showModal();
+  return new Promise(resolve=>dialog.addEventListener("close",()=>resolve(dialog.returnValue==="confirm"),{once:true}));
+}
+menu.addEventListener("click",()=>{const next=nav.dataset.open!=="true";nav.dataset.open=String(next);menu.setAttribute("aria-expanded",String(next));});
+document.querySelector("#theme").addEventListener("click",theme);
+document.addEventListener("keydown",event=>{if(event.key==="Escape"&&nav.dataset.open==="true")closeMenu();});
+window.addEventListener("hashchange",()=>{closeMenu(false);notify("");show(true);});
+app.addEventListener("change",event=>{if(event.target.id==="maker-select"){state.member=Number(event.target.value);show();document.querySelector("#maker-select")?.focus();}});
+app.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const data=new FormData(event.target), rfq=current();
+  if(event.target.id==="new-form"){
+    const sell=Number(data.get("sell")),minimum=Number(data.get("min")),collateral=Number(data.get("collateral"));
+    const exposure=state.rfqs.filter(item=>["Open","Finalized"].includes(item.status)).reduce((sum,item)=>sum+item.sell,0);
+    if(exposure+sell>state.riskLimit){notify("This trade would exceed the simulated exposure limit.");return;}
+    if(!await confirm("Lock "+fmt(sell,"USDC")+" in the offline auction escrow?"))return;
+    state.rfqs.push({...example(),id:state.next++,sell,minimum,collateral});state.index=state.rfqs.length-1;location.hash="rfq";
+  }
+  if(event.target.id==="commit-form"){
+    if(!await confirm("Reserve "+fmt(rfq.collateral,"USDC")+" in simulated maker collateral?"))return;
+    rfq.bids[state.member]={amount:Number(data.get("quote")),sequence:Object.keys(rfq.bids).length,revealed:false,invalid:false};
+    rfq.events.push(names[state.member]+" committed a sealed quote");show();notify("Commitment accepted in the simulation.");
+  }
+  if(event.target.id==="reveal-form"){
+    const bid=rfq.bids[state.member];
+    bid.revealed=Number(data.get("quote"))===bid.amount;
+    bid.invalid=!bid.revealed;
+    rfq.events.push(names[state.member]+(bid.revealed?" revealed a quote":" submitted an invalid reveal"));
+    show();notify(bid.revealed?"Reveal accepted.":"The quote differs from the commitment.");
+  }
+  if(event.target.id==="risk-form"){state.riskLimit=Number(data.get("limit"));show();notify("Simulated limit updated.");}
+});
+app.addEventListener("click",async event=>{
+  const action=event.target.closest("[data-action]")?.dataset.action,rfq=current();
+  if(!action)return;
+  if(action==="theme"){theme();return;}
+  if(action==="reset"){
+    if(!await confirm("Discard the current offline walkthrough and restore the example RFQ?"))return;
+    state.rfqs=[example()];state.index=0;state.next=2;state.member=0;state.riskLimit=50000;
+  }
+  if(action.startsWith("select-")){state.index=Number(action.slice(7));}
+  if(action==="advance"){rfq.phase++;rfq.events.push("Simulation clock entered "+phases[rfq.phase]);}
+  if(action==="finalize"){
+    const valid=Object.entries(rfq.bids).filter(([,bid])=>bid.revealed&&bid.amount>=rfq.minimum).sort((left,right)=>right[1].amount-left[1].amount||left[1].sequence-right[1].sequence);
+    rfq.winner=rfq.phase===2&&valid.length?Number(valid[0][0]):null;
+    rfq.status=rfq.winner===null?"Expired":"Finalized";
+    rfq.events.push(rfq.winner===null?"Auction expired · sell escrow released":names[rfq.winner]+" selected as winner");
+  }
+  if(action==="settle"){
+    if(!await confirm("Exchange "+fmt(rfq.sell,"USDC")+" for "+fmt(rfq.bids[rfq.winner].amount,"EURC")+" with "+names[rfq.winner]+" in this simulation?"))return;
+    rfq.status="Settled";rfq.events.push("Simulated settlement completed");
+  }
+  if(action==="default"){rfq.status="Defaulted";rfq.events.push("Simulated winner default · sell escrow released");}
+  if(action.startsWith("refund-")){
+    const index=Number(action.slice(7)), bid=rfq.bids[index];
+    const net=bid.revealed && !(rfq.status==="Defaulted"&&rfq.winner===index)?rfq.collateral:rfq.collateral*.9;
+    if(!await confirm("Release "+fmt(net,"USDC")+" of simulated collateral to "+names[index]+"?"))return;
+    rfq.refunds.push(index);rfq.events.push(names[index]+" received a simulated collateral refund");
+  }
+  show();notify("Simulation updated.");
+});
+show();
+</script>
+</body>
+</html>
