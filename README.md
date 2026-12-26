@@ -2,7 +2,7 @@
 
 Sealed-bid RFQ and atomic two-leg settlement for fixed-size asset exchanges on Stellar. A treasury locks a sell asset, eligible makers commit sealed quotes, reveal after close, the best eligible quote wins deterministically, and both legs settle atomically.
 
-> **Current release status:** working P0 vertical slice on a **local-sim** ledger. The header and pages label every screen `LOCAL-SIM · simulated`. The Soroban contract source is written but **not compiled or tested** (no Rust toolchain in the authoring environment) and **no Stellar testnet deployment or transaction exists**. See `docs/BUILD_STATUS.md` for the requirement ledger.
+> **Current release status:** The local simulator runs the RFQ flow. The Soroban contract builds and passes host tests, and the Testnet wallet console is available at /testnet after configuring a deployed contract. Live Testnet transaction evidence is pending. See [the build ledger](docs/BUILD_STATUS.md).
 
 ## What works today
 
@@ -61,7 +61,7 @@ apps/worker       reconciliation job (ledger event/escrow invariants, exception 
 packages/domain   schemas, integer money, state machine, Poseidon commitment, ranking, oracle guard, permissions
 packages/stellar  ledger types + LocalLedger (local-sim adapter)
 packages/ui       design tokens and components
-contracts/sealquote  Rust Soroban reference contract (uncompiled)
+contracts/sealquote  Rust Soroban auction contract and host tests
 tests/e2e         API end-to-end tests
 scripts           lint, smoke, seed, contract-test, testnet-deploy
 docs              BUILD_STATUS, ADRs, ARCHITECTURE, COMPATIBILITY, STELLAR_2026, TRUST_MODEL, RUNBOOK, DEMO
@@ -91,7 +91,7 @@ Restrained dark trading workstation: canvas `#101722`, surface `#172232`, ink `#
 
 ## Protocol feature panel
 
-`/developers` shows Poseidon commitments (implemented local-sim), CAP-82 checked arithmetic (implemented off-chain), and blocked items: contract compilation/testnet deploy, CAP-88 millisecond timestamps, CAP-71 delegation, CAP-87 ML-DSA. Details: `docs/STELLAR_2026.md`.
+`/developers` shows Poseidon commitments (implemented local-sim), CAP-82 checked arithmetic (implemented off-chain), and blocked items: testnet deployment, CAP-88 millisecond timestamps, CAP-71 delegation, CAP-87 ML-DSA. Details: `docs/STELLAR_2026.md`.
 
 ## Demo and evidence
 
@@ -101,8 +101,8 @@ Restrained dark trading workstation: canvas `#101722`, surface `#172232`, ink `#
 
 ## Known limitations
 
-- Local-sim only; no testnet transaction evidence.
-- Soroban contract is uncompiled source; `finalize` winner loop is incomplete.
+- The simulator is verified locally. The Testnet console requires a deployment and funded Testnet wallets.
+- Soroban builds locally. Live WASM resource simulation, TTL restoration and deployment evidence remain open.
 - On-chain commitment arity differs from the TS Poseidon10 construction (see `docs/COMPATIBILITY.md`).
 - Demo authentication (seeded members + httpOnly SameSite=Strict cookie); no rate limiting, CSRF token, or outbound signed webhooks.
 - localStorage salt storage is not encrypted; download the backup.

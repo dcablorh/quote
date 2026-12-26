@@ -15,7 +15,7 @@ const toneClasses: Record<Tone, string> = {
 export function Card({ children, className = "", title, action }: { children: ReactNode; className?: string; title?: string; action?: ReactNode }) {
   return (
     <section
-      className={`rounded-xl border border-[var(--border)] bg-[var(--surface)] ${className}`}
+      className={`paper-panel rounded-xl border border-[var(--border)] bg-[var(--surface)] ${className}`}
       aria-label={title}
     >
       {title ? (
@@ -98,7 +98,7 @@ export function Field({
 }
 
 const controlClass =
-  "tap-target w-full rounded-lg border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none";
+  "tap-target w-full rounded-lg border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:outline-none";
 
 export function Input(props: ComponentPropsWithRef<"input">) {
   return <input {...props} className={`${controlClass} ${props.className ?? ""}`} />;

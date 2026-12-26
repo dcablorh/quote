@@ -43,15 +43,17 @@ The runtime does not yet read from PostgreSQL.
 
 ## Soroban contract (blocked in this environment)
 ```
-# Requires Rust + wasm32 target
-cargo install --locked stellar-cli        # target CLI 30.0.1
-cd contracts/sealquote
-cargo test
-cargo build --target wasm32v1-none --release
-# Deploy only with an explicit authorized testnet key:
-stellar contract deploy --network testnet --source "$STELLAR_DEPLOYER_SECRET" --wasm target/wasm32v1-none/release/sealquote.wasm
+# From the repository root with Rust 1.101.0, wasm32v1-none, and Stellar CLI 30.1.0
+cargo test --lib --locked --manifest-path contracts/sealquote/Cargo.toml
+stellar contract build --manifest-path contracts/sealquote/Cargo.toml
+# Run only with an authorized and funded Testnet CLI identity named sealquote-deployer.
+stellar contract deploy --network testnet --source sealquote-deployer --wasm contracts/sealquote/target/wasm32v1-none/release/sealquote.wasm
 ```
-`node scripts/testnet-deploy.mjs` fails closed and lists missing prerequisites.
+
+The deploy script remains fail-closed. After verifying a deployment, configure
+SEALQUOTE_TESTNET_CONTRACT_ID with its public contract ID in the web runtime.
+See [the wallet rehearsal](DEMO.md#wallet-signed-testnet-rehearsal) for required
+accounts and the evidence to record.
 
 ## Incident procedures
 | Symptom | Action |

@@ -22,7 +22,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
   const canSeeQuotes = ["REVEAL", "GRACE", "EXPIRED", "CLOSED"].includes(rfq.phase);
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-6">
       <Card
         title={title}
         action={
@@ -64,7 +64,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
         ) : null}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 @[42rem]:grid-cols-2">
         <Card title="Terms">
           <dl>
             <DataRow label="Sell (taker locks)">

@@ -29,6 +29,7 @@ const NAV = [
   { href: "/analytics", label: "Analytics" },
   { href: "/settings", label: "Settings" },
   { href: "/developers", label: "Developers" },
+  { href: "/testnet", label: "Testnet console" },
 ];
 
 export function AppShell({
@@ -43,9 +44,12 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const isTestnet = pathname === "/testnet";
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [memberError, setMemberError] = useState("");
   const [now, setNow] = useState(network.now);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
 
   useEffect(() => {
     const t = setInterval(() => setNow((n) => n + 1), 1000);
@@ -53,18 +57,48 @@ export function AppShell({
   }, []);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    const preference = localStorage.getItem("sealquote:theme");
+    if (preference === "dark" || preference === "light") {
+      setTheme(preference);
+      document.documentElement.dataset.theme = preference;
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("sealquote:theme", next);
+    setTheme(next);
+  }
+
+  function closeMenu() {
+    setDrawerOpen(false);
+    document.getElementById("mobile-menu-toggle")?.focus();
+  }
 
   async function switchMember(memberId: string) {
-    await fetch("/api/session", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ memberId }) });
-    window.location.reload();
+    setSwitching(true);
+    setMemberError("");
+    try {
+      const result = await fetch("/api/session", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ memberId }),
+      });
+      if (!result.ok) throw new Error("Switch failed");
+      window.location.reload();
+    } catch {
+      setMemberError("Could not switch demo members. Try again.");
+      setSwitching(false);
+    }
   }
+
+  if (pathname === "/") return <>{children}</>;
 
   const nav = (
     <nav aria-label="Primary" className="flex flex-col gap-1">
       {NAV.map((item) => {
-        const active = pathname === item.href || (item.href !== "/terminal" && pathname?.startsWith(item.href));
+        const active = pathname === item.href || (item.href !== "/terminal" && pathname?.startsWith(`${item.href}/`));
         return (
           <Link
             key={item.href}
@@ -72,7 +106,7 @@ export function AppShell({
             onClick={() => setDrawerOpen(false)}
             aria-current={active ? "page" : undefined}
             className={`tap-target flex items-center rounded-lg px-3 py-2 text-sm transition-colors duration-150 ${
-              active ? "bg-[var(--surface-2)] font-semibold text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
+              active ? "app-nav-active font-semibold text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
           >
             {item.label}
@@ -88,17 +122,17 @@ export function AppShell({
         Skip to content
       </a>
       <div className="mx-auto flex max-w-[1440px]">
-        <aside className="hidden w-[232px] shrink-0 border-r border-[var(--border)] bg-[var(--surface)] p-4 lg:flex lg:min-h-screen lg:flex-col">
-          <Link href="/terminal" className="mb-6 block px-2">
+        <aside className="hidden w-[232px] shrink-0 border-r border-[var(--border)] bg-[var(--surface-2)] p-4 lg:flex lg:min-h-screen lg:flex-col">
+          <Link href="/" className="mb-6 block px-2">
             <span className="text-lg font-semibold tracking-tight">SealQuote</span>
             <span className="block text-[13px] leading-[18px] text-[var(--muted)]">Sealed-bid settlement</span>
           </Link>
           {nav}
           <div className="mt-auto pt-4">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[13px] leading-[18px]">
-              <p className="font-medium text-[var(--ink)]">{network.network === "local-sim" ? "Local simulation" : "Stellar testnet"}</p>
+              <p className="font-medium text-[var(--ink)]">{isTestnet ? "Stellar Testnet console" : network.network === "local-sim" ? "Local simulation" : "Stellar testnet"}</p>
               <p className="mt-1 text-[var(--muted)]">
-                {network.network === "local-sim"
+                {isTestnet ? "Wallet-signed transactions use Testnet funds." : network.network === "local-sim"
                   ? "Simulated ledger. No Stellar transactions are submitted."
                   : "Testnet funds only. Not for production."}
               </p>
@@ -111,23 +145,26 @@ export function AppShell({
             <div className="flex flex-wrap items-center gap-2 px-4 py-2">
               <Button
                 variant="ghost"
+                id="mobile-menu-toggle"
                 className="lg:hidden"
                 aria-expanded={drawerOpen}
                 aria-controls="mobile-nav"
+                onKeyDown={(event) => { if (event.key === "Escape" && drawerOpen) closeMenu(); }}
                 onClick={() => setDrawerOpen((v) => !v)}
               >
                 Menu
               </Button>
-              <Badge tone={network.isLocalSim ? "warning" : "accent"}>
-                {network.isLocalSim ? "LOCAL-SIM · simulated" : "TESTNET · test funds"}
+              <Badge tone={network.isLocalSim && !isTestnet ? "warning" : "accent"}>
+                {network.isLocalSim && !isTestnet ? "LOCAL-SIM · simulated" : "TESTNET · test funds"}
               </Badge>
-              <span className="mono hidden text-[13px] text-[var(--muted)] sm:inline" aria-label="Ledger time">
+              {!isTestnet && <span className="mono hidden text-[13px] text-[var(--muted)] sm:inline" aria-label="Ledger time">
                 {new Date(now * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC
-              </span>
+              </span>}
               <div className="ml-auto flex items-center gap-2">
-                <Button variant="ghost" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label="Toggle color theme">
+                <Button variant="ghost" onClick={toggleTheme} aria-label="Toggle color theme">
                   {theme === "dark" ? "Light" : "Dark"}
                 </Button>
+                {!isTestnet && <>
                 <label className="sr-only" htmlFor="member-switch">
                   Active demo member
                 </label>
@@ -135,6 +172,7 @@ export function AppShell({
                   id="member-switch"
                   className="w-auto max-w-[230px]"
                   value={actor?.memberId ?? ""}
+                  disabled={switching}
                   onChange={(e) => switchMember(e.target.value)}
                   aria-label="Switch demo member"
                 >
@@ -147,16 +185,17 @@ export function AppShell({
                     </option>
                   ))}
                 </Select>
+                </>}
               </div>
             </div>
-            {drawerOpen ? (
-              <div id="mobile-nav" className="border-t border-[var(--border)] p-3 lg:hidden">
-                {nav}
-              </div>
-            ) : null}
+            {memberError && <p className="px-4 pb-2 text-sm text-[var(--negative)]" role="alert">{memberError}</p>}
+            <div id="mobile-nav" hidden={!drawerOpen} className="border-t border-[var(--border)] p-3 lg:hidden"
+              onKeyDown={(event) => { if (event.key === "Escape") closeMenu(); }}>
+              {nav}
+            </div>
           </header>
           <main id="main" className="flex-1 p-4 md:p-6">
-            {!actor ? (
+            {!actor && !isTestnet ? (
               <div className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
                 <h1 className="text-2xl font-semibold leading-8">Choose a demo member</h1>
                 <p className="mt-2 text-sm text-[var(--muted)]">

@@ -30,7 +30,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
   const canSim = state.ledger.network === "local-sim" && ["admin", "trader", "maker", "risk"].includes(actor.role);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <AutoRefresh />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
@@ -47,7 +47,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
         </Link>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)_280px]">
+      <div className="grid items-start gap-6 md:grid-cols-[minmax(200px,0.75fr)_minmax(0,1.8fr)] min-[86.25rem]:grid-cols-[270px_minmax(0,1fr)_250px]">
         <div className="space-y-4">
           <Card title={`RFQ blotter (${rfqs.length})`}>
             {rfqs.length === 0 ? (
@@ -65,7 +65,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
                 {rfqs.map((r) => (
                   <li key={r.id}>
                     <Link
-                      href={`/terminal?rfq=${r.id}`}
+                      href={`/terminal?rfq=${r.id}#selected-rfq`}
                       aria-current={r.id === selectedId ? "true" : undefined}
                       className={`block rounded-lg border p-3 transition-colors duration-150 ${
                         r.id === selectedId ? "border-[var(--accent)] bg-[var(--surface-2)]" : "border-[var(--border)] hover:border-[var(--accent)]"
@@ -97,7 +97,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
           </Card>
         </div>
 
-        <div className="min-w-0">
+        <div id="selected-rfq" className="min-w-0 scroll-mt-24">
           {detailError ? (
             <Notice tone="negative">{detailError}</Notice>
           ) : detail ? (
@@ -109,7 +109,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="grid gap-4 md:col-span-2 md:grid-cols-2 min-[86.25rem]:col-span-1 min-[86.25rem]:grid-cols-1">
           <Card title="Reference feed">
             {oracle.snapshot ? (
               <div className="space-y-2">

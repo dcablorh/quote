@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-26
 Environment: Windows, Node 26.15.1, npm 11.21.3, `npx pnpm@10.26.0`.
-Contract tools: Rust 1.101.0 via stable, wasm32v1-none target, Stellar CLI 30.1.0. Docker and PostgreSQL were absent from PATH. Browser availability was not rechecked.
+Contract tools: Rust 1.101.0 via stable, wasm32v1-none target, Stellar CLI 30.1.0. Docker and PostgreSQL were absent from PATH. Local Chrome was exercised using Playwright.
 
 Legend: **implemented** = code complete and exercised by automated tests listed; **partial** = some acceptance criteria covered; **written** = source exists but not compiled/run; **blocked** = cannot verify here; **planned** = not started.
 
@@ -11,8 +11,8 @@ Legend: **implemented** = code complete and exercised by automated tests listed;
 | Gate | Command | Result |
 | --- | --- | --- |
 | Stellar Testnet RPC | getNetwork, getVersionInfo, getHealth | Protocol 30, RPC 30.0.1, healthy at ledger 6454671 |
-| Soroban host unit tests | cargo +stable test --lib --locked | 2 passed: three-maker finalization and penalties, grace expiry and one-time refund |
-| Soroban WASM | Stellar CLI 30.1.0 contract build | Built 30,528-byte WASM with ten entrypoints |
+| Soroban host unit tests | cargo +stable test --lib --locked | 5 passed: maker allowlist, authenticated prices, rollback, ten-maker finalization, refunds and Rust/TypeScript commitment parity |
+| Soroban WASM | Stellar CLI 30.1.0 contract build | Built 30,365-byte WASM with eleven entrypoints |
 | Domain unit tests | `npx pnpm --filter @sealquote/domain test` | 5 files, 30 tests passed |
 | Ledger unit tests | `npx pnpm --filter @sealquote/stellar test` | 18 tests passed |
 | Worker tests | `npx pnpm --filter @sealquote/worker test` | 4 tests passed |
@@ -41,8 +41,8 @@ Legend: **implemented** = code complete and exercised by automated tests listed;
 | SE-12 | Execution analytics | P1 | implemented | /analytics metrics recomputed from recorded inputs; failed trades excluded; creation reference captured; direction-aware improvement in bps; settled-trade table with tx hashes. | Trade confirmation export (CSV/PDF) not implemented. |
 | SE-13 | Institutional API | P1 | partial | Typed JSON API under /api, session auth, role permissions, Idempotency-Key on RFQ creation, cursor-based `/api/events?since=`, webhook subscription record. | Rate limiting, HMAC-signed webhook delivery, sandbox keys and subscriptions not implemented. |
 | SE-14 | Market expansion | P2 | planned | — | Out of scope for this slice. |
-| — | Soroban contract | P0 | partial | Built WASM. Two host tests cover commit/reveal, net ranking and ties, invalid reveal penalty, refund replay and grace expiry. | Maker allowlist, trusted oracle, fee recipient policy, settlement rollback, TTL restoration and maximum-size resource costs still need verification. |
-| — | Testnet deployment | P0 | blocked | Public RPC identity and health verified. | Needs matching Poseidon2 client and vectors, Soroban wallet adapter, contract acceptance gates and a configured testnet deployer. No testnet transaction hashes exist. |
+| — | Soroban contract | P0 | partial | Built WASM and passed five host tests. Ten-maker finalization measured 385,315 instructions, 54,041 memory bytes, 13 in-memory reads, and one write (native SDK host estimate). | Wasm RPC budget and fees, TTL restoration, fee recipient policy and live reference feed remain open. |
+| — | Testnet deployment | P0 | blocked | Confirmed Protocol 30 from the public RPC. Wallet console and matching Poseidon2 adapter build. | No authorized deployer or configured deployment was detected. Deploy and run RPC simulations before the three-maker wallet rehearsal. No transaction hashes exist. |
 | — | PostgreSQL | P0 | written | `apps/web/db/migrations/0001_init.sql`, `docker-compose.yml`. | Not run; Docker/Postgres absent. Runtime uses file-backed JSON store (`SEALQUOTE_DATA_DIR`). |
 | — | Ledger indexer/worker | P0 | implemented | `apps/worker/src/reconcile.ts`: monotonic sequence, duplicate event detection, non-integer balance check, settled-with-locked-escrow, exception queue; unit tests. | Reads the local store; no live RPC cursor ingestion yet. |
 | — | Accessibility | P0 | partial | Semantic landmarks, skip link, labels, aria-current, focus-visible outline, reduced-motion CSS, 44px targets, WCAG AA palette intended. | No automated axe audit or screen-reader pass yet. |
@@ -53,13 +53,13 @@ Legend: **implemented** = code complete and exercised by automated tests listed;
 - The reference price is a fixture, visibly labelled "fixture — not live".
 - Demo authentication is a seeded member directory plus a cookie. It is not production auth.
 - Store persistence is a single-process JSON file. Postgres/Drizzle repository is not wired.
-- No Playwright browser test suite has been executed.
+- Playwright exercised the responsive UI, navigation, keyboard focus, theme persistence and quote backup. A browser-driven three-wallet auction remains open.
 - The Soroban client needs a matching Poseidon2 encoding and cross-language vectors (see `docs/COMPATIBILITY.md`).
 
 ## Phase status
 
 - Phase 0 foundation: scaffolded, ADRs and compatibility docs written, typecheck/build green.
-- Phase 1 core engine: complete and tested in TypeScript domain/ledger; Soroban WASM builds and two host tests pass. Settlement and other release gates remain open.
+- Phase 1 core engine: complete and tested in TypeScript domain/ledger; Soroban WASM builds and five host tests pass. Network simulation, deployment and wallet rehearsal remain open.
 - Phase 2 APIs + indexer: API complete and tested; worker reconciliation tested; Postgres migration written only.
 - Phase 3 vertical slice: complete on local-sim with API e2e and screenshot evidence; no testnet evidence.
 - Phase 4 P0 polish: most P0 acceptance criteria mapped to unit/e2e tests; accessibility audit outstanding.
@@ -71,3 +71,23 @@ Loser refunds and non-reveal penalties use one permissionless withdrawal per
 maker, paid to the recorded recipient. The taker sell escrow has a separate
 withdrawal after expiry. This keeps token transfers out of the bounded ranking
 loop and lets other participants recover if one participant's transfer fails.
+
+## Testnet console interaction
+
+The landing page distinguishes the simulator from the wallet console. The wallet
+console uses the existing shared controls, offers a plaintext private reveal
+backup download, checks ledger time before sending reveal material to RPC and
+keeps unknown transaction hashes available for reconciliation. DoItWell
+feature-development and redesign modes informed action hierarchy and shared
+navigation. The bundled catalog was used because the local GitHub login was
+unavailable. Freighter API 6.0.2 is pinned for extension compatibility;
+the maintainer has deprecated it in favor of the Varial SDK for new features.
+
+The light-default redesign follows the supplied Capacities reference. Browser
+checks at 360, 768 and 1440 pixels covered the landing page, Testnet route, and
+the existing terminal, RFQ ticket, maker desk, collateral, risk, analytics,
+settings and developer pages for navigation and horizontal fit. At 360 pixels
+the checks also verified the mobile menu's Escape/focus behavior and generation
+and download of a private reveal backup. The configured browser check used an
+undeployed address solely to render the wallet form. No wallet signed during
+that check. Design decisions are recorded in docs/DESIGN.md.

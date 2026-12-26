@@ -30,19 +30,19 @@ const PROTOCOL = [
   {
     cap: "CAP-75 / BN254 Poseidon",
     status: "implemented (local-sim + domain)",
-    detail: "Commitments use Poseidon10 over the BN254 scalar field with domain separation and canonical field encoding. Cross-language vector checked in docs/COMPATIBILITY.md.",
+    detail: "The simulator uses Poseidon10. Rust and TypeScript match on a Testnet Poseidon2 commitment vector using the contract encoding.",
     tone: "positive" as const,
   },
   {
     cap: "CAP-82 checked arithmetic",
-    status: "implemented (domain)",
-    detail: "All settlement math uses integer i128-bounded checked arithmetic with explicit floor rounding and overflow tests.",
+    status: "tested in domain and Soroban host",
+    detail: "Settlement bounds amounts to i128 and uses CAP-82 checked U256 operations for the oracle comparison.",
     tone: "positive" as const,
   },
   {
     cap: "Soroban contract",
-    status: "written, not compiled in this environment",
-    detail: "contracts/sealquote contains the Rust contract mirror of the state machine. No Rust toolchain was available locally, so contract build/tests are unverified.",
+    status: "WASM built and locally tested",
+    detail: "Host tests cover maker eligibility, price authorization, settlement rollback, and ten-maker finalization. Testnet transactions require a deployed contract.",
     tone: "warning" as const,
   },
   {

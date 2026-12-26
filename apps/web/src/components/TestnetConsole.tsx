@@ -22,15 +22,36 @@ const ACTIONS = {
 type Action = keyof typeof ACTIONS;
 type Rfq = Awaited<ReturnType<typeof readTestnetRfq>>;
 
-const OPEN_FIELDS = [
-  ["sellToken", "Sell token contract"], ["buyToken", "Buy token contract"],
-  ["sellAmount", "Exact sell units", "1000"], ["minimum", "Minimum net receive units", "100"],
-  ["collateral", "Maker collateral units", "100"], ["collateralToken", "Collateral token contract"],
-  ["commitSeconds", "Commit window in seconds", "180"], ["revealSeconds", "Reveal window in seconds", "180"],
-  ["graceSeconds", "Settlement window in seconds", "300"], ["fee", "Execution fee (bps)", "0"],
-  ["nonReveal", "Non-reveal penalty (bps)", "1000"], ["default", "Default penalty (bps)", "1000"],
-  ["makers", "Maker addresses, separated by commas"], ["oracle", "Reference signer address"],
-  ["maxAge", "Maximum price age in seconds", "120"], ["deviation", "Maximum deviation (bps)", "500"],
+const OPEN_GROUPS = [
+  {
+    title: "Trade terms",
+    fields: [
+      ["sellToken", "Sell token contract"], ["buyToken", "Buy token contract"],
+      ["sellAmount", "Exact sell units", "1000"], ["minimum", "Minimum net receive units", "100"],
+    ],
+  },
+  {
+    title: "Auction windows",
+    fields: [
+      ["commitSeconds", "Commit window in seconds", "180"], ["revealSeconds", "Reveal window in seconds", "180"],
+      ["graceSeconds", "Settlement window in seconds", "300"],
+    ],
+  },
+  {
+    title: "Makers and collateral",
+    fields: [
+      ["makers", "Maker addresses, separated by commas"],
+      ["collateral", "Maker collateral units", "100"], ["collateralToken", "Collateral token contract"],
+      ["fee", "Execution fee (bps)", "0"], ["nonReveal", "Non-reveal penalty (bps)", "1000"], ["default", "Default penalty (bps)", "1000"],
+    ],
+  },
+  {
+    title: "Reference price policy",
+    fields: [
+      ["oracle", "Reference signer address"], ["maxAge", "Maximum price age in seconds", "120"],
+      ["deviation", "Maximum deviation (bps)", "500"],
+    ],
+  },
 ];
 
 function positiveInteger(value: string, bits: number, allowZero = false) {
@@ -200,23 +221,30 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 min-[1380px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <Card title="Wallet transaction">
         <p className="break-all text-sm text-[var(--muted)]">Contract {contractId}</p>
         <div className="my-4">
           <Button type="button" disabled={busy} onClick={() => void run(connect)}>{wallet ? "Switch wallet" : "Connect Freighter"}</Button>
           {wallet && <p className="mono mt-2 break-all text-sm">{wallet}</p>}
         </div>
-        <form onSubmit={submit} className="space-y-4">
+        <form onSubmit={submit} className="space-y-7">
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2">RFQ number<Input value={number} inputMode="numeric" onChange={(event) => { setNumber(event.target.value); setRfq(undefined); }} required /></label>
-            <label className="grid gap-2">Action<Select value={action} onChange={(event) => setAction(event.target.value as Action)}>
+            <label className="grid gap-2">Action<Select aria-label="Transaction action" value={action} onChange={(event) => setAction(event.target.value as Action)}>
               {Object.entries(ACTIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select></label>
           </div>
           <div key={action} className="grid gap-4 sm:grid-cols-2">
-            {action === "open_rfq" && OPEN_FIELDS.map(([name, label, value]) => (
-              <label key={name} className="grid gap-2">{label}<Input name={name} defaultValue={value} required /></label>
+            {action === "open_rfq" && OPEN_GROUPS.map(({ title, fields }) => (
+              <fieldset key={title} className="min-w-0 rounded-xl border border-[var(--border)] p-4 sm:col-span-2 sm:p-5">
+                <legend className="px-2 font-semibold">{title}</legend>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {fields.map(([name, label, value]) => (
+                    <label key={name} className="grid min-w-0 gap-2">{label}<Input name={name} defaultValue={value} required /></label>
+                  ))}
+                </div>
+              </fieldset>
             ))}
             {(action === "commit" || action === "reveal") && <>
               <label className="grid gap-2">Quoted receive (buy base units)<Input ref={quoteInput} name="receive" inputMode="numeric" required /></label>
@@ -232,7 +260,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
               <label className="grid gap-2">Observation timestamp (Unix seconds)<Input name="observed" inputMode="numeric" required /></label>
             </>}
           </div>
-          <Button type="submit" disabled={!wallet || busy || pending}>Review transaction</Button>
+          <Button type="submit" variant="primary" disabled={!wallet || busy || pending}>Review transaction</Button>
         </form>
       </Card>
       <Card title="Ledger evidence">

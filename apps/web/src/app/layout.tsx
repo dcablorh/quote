@@ -25,7 +25,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     isLocalSim: state.ledger.network === "local-sim",
   };
   return (
-    <html lang="en" data-theme="dark">
+    <html lang="en" data-theme="light">
       <body>
         <AppShell
           actor={actor ? { memberId: actor.member.id, name: actor.member.name, role: actor.role, orgId: actor.orgId, title: actor.member.title } : null}
