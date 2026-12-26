@@ -2,7 +2,7 @@
 
 Status values: `tested` (exercised by automated test), `implemented local-sim`, `written uncompiled`, `blocked`, `not applicable`.
 
-The application runs on **local-sim**. A read-only check verified Stellar Testnet Protocol 30, RPC 30.0.1 and a healthy ledger at sequence 6454671. No contract ID or deployment transaction exists.
+The application runs on **local-sim**. A read-only check verified Stellar Testnet Protocol 30, RPC 30.0.1 and a healthy ledger at sequence 6454671. The earlier Poseidon release has [separate deployment evidence](STELLAR_PREVIOUS_DEPLOYMENT.md).
 
 | CAP / feature | Owner | User benefit | Exact API used | Contract ID | Test cases | Measured cost | Status | Limitations |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

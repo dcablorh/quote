@@ -18,3 +18,9 @@ primary action near the task it completes. Use shared cards, inputs, buttons
 and status treatments. Preserve keyboard focus, 44px targets and reduced-motion
 behavior. Show pending wallet transactions and ledger-confirmed outcomes
 explicitly, including rejected reveals.
+
+The [Capacities homepage](https://capacities.io/) puts a focused proposition
+before a large product example, then lets visitors switch among example
+objects. SealQuote applies that structure with its own stage switcher for
+sealed quotes, revealed quotes, and settlement. The example sits in its own
+warm workspace with auction records as the visual focus.

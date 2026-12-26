@@ -1,14 +1,17 @@
 /**
- * SealQuote commitment scheme.
+ * SealQuote commitment scheme — cross-language two-level Poseidon BN254 (CAP-75 / CAP-74).
  *
- * Commitment = Poseidon10 over the BN254 scalar field (CAP-75 / CAP-74),
- * with an explicit domain tag and canonical field encoding:
- *   [ DOMAIN, networkId, contractId, rfqId, maker, sellAsset, buyAsset,
- *     sellAmount, receiveAmount, salt ]
+ * Uses circomlib-compatible BN254 Poseidon matching `stellar/rs-soroban-poseidon` v30
+ * (`poseidon_hash::<6, Bn254Fr>` for 5 inputs and `poseidon_hash::<3, Bn254Fr>` for 2 inputs):
+ *
+ *   left       = poseidon5([ DOMAIN, networkId, contractId, rfqId, maker ])
+ *   right      = poseidon5([ sellAsset, buyAsset, sellAmount, receiveAmount, salt ])
+ *   commitment = poseidon2([ left, right ])
+ *
  * Every string is hashed to a field element with SHA-256 (mod p).
  * The salt is a 31-byte random value in [1, p-1] kept client-side only.
  */
-import { poseidon10 } from "poseidon-lite";
+import { poseidon2, poseidon5 } from "poseidon-lite";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 
@@ -22,6 +25,13 @@ export function stringToField(value: string): bigint {
   let n = 0n;
   for (const byte of digest) n = (n << 8n) | BigInt(byte);
   return n % BN254_SCALAR_FIELD;
+}
+
+export function fieldToHex(value: bigint): string {
+  if (value < 0n || value >= BN254_SCALAR_FIELD) {
+    throw new Error("field element out of range");
+  }
+  return "0x" + value.toString(16).padStart(64, "0");
 }
 
 export function amountToField(value: bigint): bigint {
@@ -60,8 +70,17 @@ export function commitmentFields(input: CommitmentInput): bigint[] {
   ];
 }
 
+export function computeCommitmentFromFields(fields: bigint[]): bigint {
+  if (fields.length !== 10) {
+    throw new Error("commitment requires exactly 10 field elements");
+  }
+  const left = poseidon5(fields.slice(0, 5));
+  const right = poseidon5(fields.slice(5, 10));
+  return poseidon2([left, right]);
+}
+
 export function computeCommitment(input: CommitmentInput): bigint {
-  return poseidon10(commitmentFields(input));
+  return computeCommitmentFromFields(commitmentFields(input));
 }
 
 export function commitmentHex(input: CommitmentInput): string {

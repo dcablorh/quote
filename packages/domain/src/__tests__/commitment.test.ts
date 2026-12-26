@@ -74,6 +74,23 @@ describe("commitment", () => {
     expect(seen.size).toBe(20);
   });
 
+  it("matches the canonical Soroban cross-language Poseidon BN254 vector", () => {
+    const vector = {
+      networkId: "testnet",
+      contractId: "sealquote-testnet-v1",
+      rfqId: "1",
+      maker: "maker-1",
+      sellAssetId: "USDC",
+      buyAssetId: "EURC",
+      sellAmount: 1_000_000_000n,
+      receiveAmount: 995_000_000n,
+      salt: 12345678901234567890n,
+    };
+    expect(commitmentHex(vector)).toBe(
+      "0x1236eb54cbc26bebc0bd9383eb6ab951d98121f2e854e525a8c93cc1b5ec590e",
+    );
+  });
+
   it("rejects out-of-range commitments and salts", () => {
     expect(() => parseCommitment("0x0")).toThrow();
     expect(() => parseCommitment("zzz")).toThrow();

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuctionPreview } from "@/components/AuctionPreview";
 
 const stages = [
   { title: "Open", detail: "The treasury sets the exact sell amount, minimum receive, eligible makers, and deadlines." },
@@ -35,29 +36,7 @@ export default function Home() {
           </div>
         </section>
         <section aria-labelledby="example-title" className="mx-auto max-w-[1040px] pb-12 sm:pb-20">
-          <div className="grid w-full gap-3 sm:grid-cols-[1.35fr_1fr] sm:gap-4">
-            <div className="auction-preview overflow-hidden rounded-2xl border border-[var(--border)]">
-              <header className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4 sm:px-6">
-                <h2 id="example-title" className="font-semibold">Example RFQ</h2>
-                <span className="rounded-md border border-[var(--artifact-warm-edge)] bg-[var(--artifact-warm)] px-2 py-1 text-xs text-[var(--warning)]">Illustrative</span>
-              </header>
-              <dl className="grid gap-px bg-[var(--border)] min-[420px]:grid-cols-2">
-                <div className="bg-[var(--surface)] px-5 py-5 sm:px-6"><dt className="text-sm text-[var(--muted)]">Sell amount</dt><dd className="mono mt-1 text-lg sm:text-xl">25,000 USDC</dd></div>
-                <div className="bg-[var(--surface)] px-5 py-5 sm:px-6"><dt className="text-sm text-[var(--muted)]">Minimum receive</dt><dd className="mono mt-1 text-lg sm:text-xl">22,800 EURC</dd></div>
-              </dl>
-            </div>
-            <ul className="grid gap-2" aria-label="Example maker commitments">
-              {[
-                ["Maker A", "border-[var(--artifact-blue-edge)] bg-[var(--artifact-blue)]"],
-                ["Maker B", "border-[var(--artifact-lilac-edge)] bg-[var(--artifact-lilac)]"],
-                ["Maker C", "border-[var(--artifact-warm-edge)] bg-[var(--artifact-warm)]"],
-              ].map(([maker, tone]) => (
-                <li key={maker} className={`paper-panel flex min-h-11 items-center justify-between gap-3 rounded-xl border px-4 py-2 text-sm ${tone}`}>
-                  <span className="font-semibold">{maker}</span><span className="mono text-xs text-[var(--muted)]">Commitment sealed</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <AuctionPreview />
         </section>
         <section id="workflow" aria-labelledby="workflow-title" className="border-t border-[var(--border)] py-10 sm:py-12">
           <h2 id="workflow-title" className="mb-6 text-[clamp(1.75rem,4vw,2.5rem)] font-bold tracking-[-0.025em]">From request to settlement</h2>

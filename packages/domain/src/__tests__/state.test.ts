@@ -51,6 +51,11 @@ describe("state machine", () => {
         expect(canPerform(s, action, 1500)).toBe(false);
       }
     }
+    const refundable = { ...rfq, status: "refundable" as const };
+    expect(canPerform(refundable, "refund", 1500)).toBe(true);
+    for (const action of ["commit", "reveal", "finalize", "settle", "expire", "cancel"] as const) {
+      expect(canPerform(refundable, action, 1500)).toBe(false);
+    }
   });
 
   it("allows refunds from expired, defaulted, and refundable states", () => {

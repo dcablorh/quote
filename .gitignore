@@ -12,3 +12,6 @@ test-results/
 contracts/target/
 .DS_Store
 contracts/sealquote/target/
+contracts/*/target/
+contracts/*/test_snapshots/
+.vercel

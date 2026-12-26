@@ -73,7 +73,7 @@ export const ASSETS = [
   { id: "EURC:LOCALSIM", code: "EURC", label: "Euro Coin (local-sim test asset)", decimals: 7 },
 ];
 
-const DATA_DIR = process.env.SEALQUOTE_DATA_DIR || ".data";
+const DATA_DIR = process.env.SEALQUOTE_DATA_DIR || (process.env.VERCEL ? "/tmp/sealquote-data" : ".data");
 const STORE_FILE = path.join(DATA_DIR, "store.json");
 
 let cache: AppState | null = null;
