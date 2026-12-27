@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Button, Card, Field, Input, Notice, Select } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
+import { parseAmount } from "@sealquote/domain";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 export interface MakerOption {
   accountId: string;
@@ -57,6 +59,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
     oracleMaxDeviationBps: 150,
   });
   const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const idempotencyKey = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())), []);
@@ -67,11 +70,11 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
 
   function validate(): boolean {
     const errs: Record<string, string> = {};
-    if (!/^\d+(\.\d{1,7})?$/.test(draft.sellAmount) || Number(draft.sellAmount) <= 0) errs.sellAmount = "Enter a positive amount with at most 7 decimals.";
-    if (!/^\d+(\.\d{1,7})?$/.test(draft.minReceive) || Number(draft.minReceive) <= 0) errs.minReceive = "Enter a positive minimum receive.";
-    if (!/^\d+(\.\d{1,7})?$/.test(draft.makerCollateral) || Number(draft.makerCollateral) <= 0) errs.makerCollateral = "Enter positive maker collateral.";
+    try { parseAmount(draft.sellAmount); } catch { errs.sellAmount = "Enter a positive amount with at most 7 decimals."; }
+    try { parseAmount(draft.minReceive); } catch { errs.minReceive = "Enter a positive minimum receive with at most 7 decimals."; }
+    try { parseAmount(draft.makerCollateral); } catch { errs.makerCollateral = "Enter positive maker collateral."; }
     if (draft.sellAssetId === draft.buyAssetId) errs.buyAssetId = "Buy asset must differ from sell asset.";
-    if (draft.eligibleMakerIds.length === 0) errs.makers = "Select at least one eligible maker.";
+    if (draft.eligibleMakerIds.length === 0 || draft.eligibleMakerIds.length > 10) errs.makers = "Select one to ten eligible makers.";
     if (draft.commitWindowSeconds < 30) errs.commitWindowSeconds = "Commit window must be at least 30 seconds.";
     if (draft.revealWindowSeconds < 30) errs.revealWindowSeconds = "Reveal window must be at least 30 seconds.";
     if (draft.graceWindowSeconds < 10) errs.graceWindowSeconds = "Grace window must be at least 10 seconds.";
@@ -83,7 +86,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
   const feePreview = /^\d+(\.\d{1,7})?$/.test(draft.minReceive)
     ? (() => {
         try {
-          const units = BigInt(Math.round(Number(draft.minReceive) * 1e7));
+          const units = parseAmount(draft.minReceive);
           return formatUnits((units * BigInt(draft.feeBps)) / 10000n);
         } catch {
           return "—";
@@ -94,8 +97,8 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
   const referenceReceivePreview = /^\d+(\.\d{1,7})?$/.test(draft.sellAmount) && /^\d+(\.\d{1,7})?$/.test(referencePrice)
     ? (() => {
         try {
-          const sell = BigInt(Math.round(Number(draft.sellAmount) * 1e7));
-          const price = BigInt(Math.round(Number(referencePrice) * 1e7));
+          const sell = parseAmount(draft.sellAmount);
+          const price = parseAmount(referencePrice);
           return formatUnits((sell * price) / 10_000_000n);
         } catch {
           return "—";
@@ -103,10 +106,14 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
       })()
     : "—";
 
-  async function submit(e: React.FormEvent) {
+  function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!validate()) return;
+    if (!validate()) { setError("Review the highlighted ticket fields before opening the RFQ."); return; }
+    setReview(true);
+  }
+
+  async function openRfq() {
     setBusy(true);
     try {
       const res = await fetch("/api/rfqs", {
@@ -116,8 +123,10 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "Failed to create RFQ");
+      setReview(false);
       router.push(`/rfqs/${data.id}`);
     } catch (e) {
+      setReview(false);
       setError(e instanceof Error ? e.message : "Failed to create RFQ");
     } finally {
       setBusy(false);
@@ -128,7 +137,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
     <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-4">
-          <Card title="Pair and size">
+          <Card title="01 · Pair and size" className="sq-ticket-card">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Sell asset (locked by taker)" error={fieldErrors.sellAssetId}>
                 <Select value={draft.sellAssetId} onChange={(e) => set("sellAssetId", e.target.value)}>
@@ -157,14 +166,14 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
             </div>
           </Card>
 
-          <Card title="Eligible makers">
+          <Card title="02 · Eligible makers" className="sq-ticket-card">
             <fieldset>
               <legend className="sr-only">Eligible makers</legend>
               <div className="grid gap-2 sm:grid-cols-2">
                 {makers.map((m) => {
                   const checked = draft.eligibleMakerIds.includes(m.accountId);
                   return (
-                    <label key={m.accountId} className="tap-target flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm">
+                    <label key={m.accountId} className="sq-maker-choice tap-target flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -191,7 +200,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
             </fieldset>
           </Card>
 
-          <Card title="Windows, collateral and penalties">
+          <Card title="03 · Windows, collateral and penalties" className="sq-ticket-card">
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Commit window (s)" error={fieldErrors.commitWindowSeconds}>
                 <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", preset(Number(e.target.value)))} />
@@ -226,7 +235,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
             </div>
           </Card>
 
-          <Card title="Oracle risk guard">
+          <Card title="04 · Oracle risk guard" className="sq-ticket-card">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Max reference age (s)">
                 <Input type="number" min={10} max={3600} value={draft.oracleMaxAgeSeconds} onChange={(e) => set("oracleMaxAgeSeconds", Number(e.target.value))} />
@@ -241,8 +250,9 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
           </Card>
         </div>
 
-        <div className="space-y-4">
-          <Card title="Reserve and fee preview">
+        <div className="sq-ticket-preview space-y-4">
+          <Card title="Review ticket">
+            <p className="sq-kicker">Fixed sell quantity</p><p className="sq-ticket-preview-title num">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</p><p className="mb-4 text-sm text-[var(--muted)]">Minimum receive {draft.minReceive} {assetLabel(draft.buyAssetId)} · {draft.eligibleMakerIds.length} makers</p>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Taker reserve</dt>
@@ -284,13 +294,14 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
 
           {error ? <Notice tone="negative">{error}</Notice> : null}
           <Button type="submit" variant="primary" loading={busy} className="w-full">
-            Open RFQ and lock {draft.sellAmount} {assetLabel(draft.sellAssetId)}
+            Review RFQ
           </Button>
           <p className="text-[13px] leading-[18px] text-[var(--muted)]">
             This is an irreversible lock of the taker sell asset for the auction duration. Cancellation is only possible before the first commitment.
           </p>
         </div>
       </div>
+      {review?<ConfirmDialog title="Open this sealed request?" description="Opening fixes these terms and locks the taker sell asset. You can cancel only before the first commitment." confirmLabel="Open RFQ and lock" onCancel={()=>setReview(false)} onConfirm={openRfq} busy={busy}><dl className="space-y-2"><div className="flex justify-between gap-3"><dt>Maximum sell lock</dt><dd className="num font-semibold">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</dd></div><div className="flex justify-between gap-3"><dt>Minimum receive</dt><dd className="num">{draft.minReceive} {assetLabel(draft.buyAssetId)}</dd></div><div className="flex justify-between gap-3"><dt>Eligible makers</dt><dd>{draft.eligibleMakerIds.length}</dd></div><div className="flex justify-between gap-3"><dt>Total windows</dt><dd className="num">{totalLockSeconds}s</dd></div><div className="flex justify-between gap-3"><dt>Execution fee</dt><dd>{draft.feeBps} bps</dd></div></dl><p className="mt-3 text-[var(--muted)]">Simulated funds in local-sim. The current network remains visible in the workspace header.</p></ConfirmDialog>:null}
     </form>
   );
 }

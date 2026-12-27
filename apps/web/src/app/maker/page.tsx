@@ -1,22 +1,20 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { MakerConsole } from "@/components/MakerConsole";
 import { pageActor } from "@/server/http";
 import { getRfqDetail, requireActor, visibleRfqs } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function MakerPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   if (actor.role !== "maker") {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Maker desk</h1>
-        <Notice tone="warning">
-          Your active role is {actor.role}. Switch to a maker member in the top bar to commit and reveal quotes. Makers only see RFQs where they are eligible.
-        </Notice>
+        <WorkspaceHeading index="03" section="Liquidity / Makers" title="Maker desk" description="Quote privately, reveal on time and track your participation."/><DecisionPanel title="Choose a market-maker identity." description={`Your active role is ${actor.role}. Switch to a maker member using the selector in the header to see eligible requests. Only eligible makers can commit and reveal quotes.`}><WorkspaceLink href="/terminal">Return to terminal</WorkspaceLink></DecisionPanel>
       </div>
     );
   }
@@ -36,12 +34,7 @@ export default async function MakerPage() {
   return (
     <div className="space-y-4">
       <AutoRefresh intervalMs={6000} />
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Maker desk</h1>
-        <p className="text-sm text-[var(--muted)]">
-          Commit a sealed quote during the commit window and reveal it after close. Salts stay in your browser.
-        </p>
-      </div>
+      <WorkspaceHeading index="03" section="Liquidity / Makers" title="Maker desk" description={`${actor.member.name} · Commit a sealed quote in the commit window and reveal it after close. Keep a local backup of your salt.`} action={<WorkspaceLink href="/terminal">View request book</WorkspaceLink>}/><MetricStrip items={[{label:"Eligible requests",value:details.length},{label:"Ready to commit",value:details.filter(r=>r.actions.canCommit).length},{label:"Ready to reveal",value:details.filter(r=>r.actions.canReveal).length}]}/>
       <MakerConsole
         rfqs={details}
         accountId={actor.accountId}

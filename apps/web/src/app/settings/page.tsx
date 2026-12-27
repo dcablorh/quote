@@ -1,15 +1,17 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
+import { CopyValue } from "@/components/CopyValue";
 import { Badge, Card, Notice } from "@sealquote/ui";
 import { SettingsForms } from "@/components/SettingsForms";
 import { assetLabel, formatUnits, utc } from "@/lib/format";
 import { can } from "@sealquote/domain";
 import { pageActor } from "@/server/http";
 import { getAudit, getCounterparties, requireActor } from "@/server/service";
-import { ASSETS, loadState } from "@/server/store";
+import { ASSETS, loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   const counterparties = getCounterparties(state, actor);
   const canManage = can(actor.role, "settings:manage");
@@ -24,10 +26,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Desk settings</h1>
-        <p className="text-sm text-[var(--muted)]">Organization, roles, counterparties, assets and network configuration.</p>
-      </div>
+      <WorkspaceHeading index="07" section="Access / Configuration" title="Desk settings" description="Inspect the organization, role boundaries, approved counterparties, assets and network configuration."/><MetricStrip items={[{label:"Desk members",value:members.length,note:"Current organization"},{label:"Approved counterparties",value:counterparties.filter(c=>c.status==="approved").length},{label:"Pending review",value:counterparties.filter(c=>c.status==="pending").length}]}/>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Organization">
@@ -54,7 +53,7 @@ export default async function SettingsPage() {
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-[var(--muted)]">Contract</dt>
-              <dd className="mono">{state.ledger.contractId}</dd>
+              <dd><CopyValue value={state.ledger.contractId} label="Copy contract identifier"/></dd>
             </div>
           </dl>
           <div className="mt-3">
@@ -79,13 +78,13 @@ export default async function SettingsPage() {
         </Card>
       </div>
 
-      <Card title="Counterparties">
+      <SectionLabel number="01" title="Counterparty directory" description="Review approved and pending participants; changes respect the active role."/><Card title="Counterparties">
         <SettingsForms counterparties={counterparties} canManage={canManage} />
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Supported assets">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Supported assets table" tabIndex={0}>
             <table className="w-full border-collapse text-sm">
               <caption className="sr-only">Supported assets</caption>
               <thead>

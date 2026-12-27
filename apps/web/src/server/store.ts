@@ -174,6 +174,22 @@ export function loadState(): AppState {
   return cache;
 }
 
+/** Read the most recently persisted snapshot for server-rendered local demo pages.
+ * Separate Next route bundles may have independent module caches. This is a
+ * read-only snapshot; never use it for a mutation or as cross-instance storage.
+ * Atomic rename in saveState ensures readers see the old or new complete file.
+ * A malformed file fails closed here instead of reseeding demo state.
+ */
+export function loadViewState(): AppState {
+  try {
+    return JSON.parse(fs.readFileSync(STORE_FILE, "utf8")) as AppState;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    // Normal first visit: initialize the isolated local demo via existing seed.
+    return loadState();
+  }
+}
+
 export function saveState(state: AppState): void {
   cache = state;
   fs.mkdirSync(DATA_DIR, { recursive: true });

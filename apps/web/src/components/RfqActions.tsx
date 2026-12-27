@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@sealquote/ui";
 import type { RfqDetail } from "@/lib/types";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { assetLabel, formatUnits } from "@/lib/format";
 
 const CONFIG: { key: string; label: string; confirm: string; variant: "primary" | "secondary" | "danger" }[] = [
   { key: "cancel", label: "Cancel RFQ", confirm: "Cancel this RFQ and release the taker escrow? This is irreversible.", variant: "danger" },
@@ -19,6 +21,7 @@ export function RfqActions({ rfq }: { rfq: RfqDetail }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [review,setReview]=useState<string|null>(null);
   const flag: Record<string, boolean> = {
     cancel: rfq.actions.canCancel,
     finalize: rfq.actions.canFinalize,
@@ -29,9 +32,9 @@ export function RfqActions({ rfq }: { rfq: RfqDetail }) {
   };
   const available = CONFIG.filter((c) => flag[c.key]);
   if (available.length === 0) return null;
+  const reviewing=available.find(c=>c.key===review);
 
   async function run(cfg: (typeof CONFIG)[number]) {
-    if (!window.confirm(cfg.confirm)) return;
     setBusy(cfg.key);
     setError(null);
     setOk(null);
@@ -43,9 +46,11 @@ export function RfqActions({ rfq }: { rfq: RfqDetail }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "action failed");
+      setReview(null);
       setOk(`${cfg.label} completed.`);
       router.refresh();
     } catch (e) {
+      setReview(null);
       setError(e instanceof Error ? e.message : "action failed");
     } finally {
       setBusy(null);
@@ -56,13 +61,14 @@ export function RfqActions({ rfq }: { rfq: RfqDetail }) {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
         {available.map((cfg) => (
-          <Button key={cfg.key} variant={cfg.variant} onClick={() => run(cfg)} loading={busy === cfg.key} disabled={busy !== null}>
+          <Button key={cfg.key} variant={cfg.variant} onClick={() => setReview(cfg.key)} loading={busy === cfg.key} disabled={busy !== null}>
             {cfg.label}
           </Button>
         ))}
       </div>
       {ok ? <Notice tone="positive">{ok}</Notice> : null}
       {error ? <Notice tone="negative">{error}</Notice> : null}
+      {reviewing?<ConfirmDialog title={reviewing.label} description={reviewing.confirm} confirmLabel={reviewing.label} onCancel={()=>setReview(null)} onConfirm={()=>run(reviewing)} busy={busy!==null} danger={reviewing.variant==="danger"}><p className="mono">{rfq.id}</p><p className="mt-2 font-semibold num">{formatUnits(rfq.sellAmount)} {assetLabel(rfq.sellAssetId)} → {assetLabel(rfq.buyAssetId)}</p><p className="mt-2">Network: {rfq.network}</p><p className="mono mt-1 text-[var(--muted)]">Contract {rfq.contractId}</p></ConfirmDialog>:null}
     </div>
   );
 }

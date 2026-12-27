@@ -1,16 +1,17 @@
+import { WorkspaceHeading, WorkspaceLink } from "@/components/WorkspaceKit";
 import Link from "next/link";
 import { Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { RfqDetailPanel } from "@/components/RfqDetailPanel";
 import { pageActor } from "@/server/http";
 import { getRfqDetail, requireActor } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function RfqPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const state = loadState();
+  const state = loadViewState();
   let content: React.ReactNode;
   try {
     const actor = requireActor(await pageActor());
@@ -29,12 +30,7 @@ export default async function RfqPage({ params }: { params: Promise<{ id: string
   return (
     <div className="space-y-4">
       <AutoRefresh />
-      <p className="text-[13px] text-[var(--muted)]">
-        <Link href="/terminal" className="underline">
-          Terminal
-        </Link>{" "}
-        / {id}
-      </p>
+      <WorkspaceHeading index="01" section="Trading / Request detail" title="Request detail" description="Inspect the fixed terms, quote visibility, settlement status and ledger evidence for this request." action={<WorkspaceLink href="/terminal">Back to terminal</WorkspaceLink>} aside={<p className="sq-terminal-note"><strong>REQUEST ID</strong><span className="mono">{id}</span></p>}/>
       {content}
     </div>
   );

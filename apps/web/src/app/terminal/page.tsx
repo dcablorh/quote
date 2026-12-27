@@ -1,3 +1,5 @@
+import { RfqBlotter } from "@/components/RfqBlotter";
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import Link from "next/link";
 import { Badge, Card, EmptyState, Notice, StatusBadge } from "@sealquote/ui";
 import { can } from "@sealquote/domain";
@@ -7,12 +9,12 @@ import { SimControls } from "@/components/SimControls";
 import { assetLabel, countdown, formatUnits, utc } from "@/lib/format";
 import { pageActor } from "@/server/http";
 import { getOracle, getRfqDetail, listRfqSummaries, requireActor } from "@/server/service";
-import { ledgerNow, loadState } from "@/server/store";
+import { ledgerNow, loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function TerminalPage({ searchParams }: { searchParams: Promise<{ rfq?: string }> }) {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   const rfqs = listRfqSummaries(state, actor);
   const sp = await searchParams;
@@ -34,74 +36,12 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <AutoRefresh />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Trading terminal</h1>
-          <p className="text-sm text-[var(--muted)]">
-            {actor.member.name} · {actor.member.title}. Ledger-confirmed phase, UTC deadlines and sealed bids.
-          </p>
-        </div>
-        {canCreate && <Link
-          href="/rfqs/new"
-          className="tap-target inline-flex items-center rounded-lg border border-transparent bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-ink)]"
-        >
-          New RFQ
-        </Link>}
-      </div>
+      <WorkspaceHeading index="01" section="Trading / Requests" title="Trading terminal" description={`${actor.member.name} · ${actor.member.title}. Compare sealed requests, review ledger-confirmed phases and act when the window opens.`} action={canCreate?<WorkspaceLink href="/rfqs/new" primary>New RFQ</WorkspaceLink>:actor.role==="maker"?<WorkspaceLink href="/maker" primary>Open maker desk</WorkspaceLink>:undefined} aside={<p className="sq-terminal-note"><strong>REQUEST FOR QUOTE</strong><span>Private until reveal.<br/>Deterministic by design.</span></p>}/>
 
-      <dl className="sq-terminal-snapshot" aria-label="Visible request summary">
-        <div><dt>Visible requests</dt><dd>{rfqs.length}</dd></div>
-        <div><dt>Open auctions</dt><dd>{rfqs.filter((r) => r.status === "open").length}</dd></div>
-        <div><dt>Settled</dt><dd>{rfqs.filter((r) => r.status === "settled").length}</dd></div>
-      </dl>
-      <div className="grid items-start gap-6 md:grid-cols-[minmax(200px,0.75fr)_minmax(0,1.8fr)] min-[86.25rem]:grid-cols-[270px_minmax(0,1fr)_250px]">
+      <MetricStrip label="Visible request summary" items={[{label:"Visible requests",value:rfqs.length,note:"For your active role"},{label:"Open auctions",value:rfqs.filter(r=>r.status==="open").length,note:"Commit or reveal"},{label:"Finalized",value:rfqs.filter(r=>r.status==="finalized").length,note:"Awaiting ledger settlement"},{label:"Settled",value:rfqs.filter(r=>r.status==="settled").length,note:"Recorded outcomes"}]}/>
+      <SectionLabel number="01" title="Request book" description="Select a request to inspect the terms, bid record and permitted actions."/><div className="grid items-start gap-5 md:grid-cols-[minmax(200px,0.75fr)_minmax(0,1.8fr)] min-[86.25rem]:grid-cols-[270px_minmax(0,1fr)_250px]">
         <div className="space-y-4">
-          <Card title={`RFQ blotter (${rfqs.length})`}>
-            {rfqs.length === 0 ? (
-              <EmptyState
-                title="No RFQs yet"
-                description={canCreate ? "Create the first sealed-bid RFQ to invite makers to commit quotes." : "No requests are visible to your current role."}
-                action={canCreate ? (
-                  <Link href="/rfqs/new" className="text-sm text-[var(--accent)] underline">
-                    Create an RFQ
-                  </Link>
-                ) : undefined}
-              />
-            ) : (
-              <ul className="space-y-2">
-                {rfqs.map((r) => (
-                  <li key={r.id}>
-                    <Link
-                      href={`/terminal?rfq=${r.id}#selected-rfq`}
-                      aria-current={r.id === selectedId ? "true" : undefined}
-                      className={`block rounded-lg border p-3 transition-colors duration-150 ${
-                        r.id === selectedId ? "border-[var(--accent)] bg-[var(--surface-2)]" : "border-[var(--border)] hover:border-[var(--accent)]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="mono text-sm font-semibold">
-                          {assetLabel(r.sellAssetId)} → {assetLabel(r.buyAssetId)}
-                        </span>
-                        <StatusBadge status={r.status} />
-                      </div>
-                      <p className="num mt-1 text-[13px] text-[var(--muted)]">
-                        {formatUnits(r.sellAmount)} {assetLabel(r.sellAssetId)} · min {formatUnits(r.minReceive)}
-                      </p>
-                      <div className="mt-1 flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
-                        <Badge tone="neutral">{r.phase}</Badge>
-                        <span className="mono">
-                          {r.commitCount} commits · {r.revealedCount} reveals
-                        </span>
-                      </div>
-                      <p className="mono mt-1 text-[13px] text-[var(--muted)]">
-                        {r.status === "open" ? `ends ${countdown(r.phase === "COMMIT" ? r.commitEndsAt : r.phase === "REVEAL" ? r.revealEndsAt : r.graceEndsAt, now)}` : utc(r.graceEndsAt)}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+          <RfqBlotter rfqs={rfqs} selectedId={selectedId} canCreate={canCreate} now={now}/>
         </div>
 
         <div id="selected-rfq" className="min-w-0 scroll-mt-24">

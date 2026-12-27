@@ -20,6 +20,10 @@ interface LocalReceipt {
 function storageKey(rfqId: string, makerId: string) {
   return `sq_commit_v1:${rfqId}:${makerId}`;
 }
+function saveBackup(receipt:LocalReceipt){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
+  const link=document.createElement("a");link.href=url;link.download=`sealquote-receipt-${receipt.rfqId}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 
 export function MakerConsole({ rfqs, accountId, makerName, networkId, contractId }: { rfqs: RfqDetail[]; accountId: string; makerName: string; networkId: string; contractId: string }) {
   const router = useRouter();
@@ -45,7 +49,7 @@ export function MakerConsole({ rfqs, accountId, makerName, networkId, contractId
   if (!loaded) {
     return (
       <Card title="Loading local commitments">
-        <p className="text-sm text-[var(--muted)]">Reading encrypted-at-rest local receipts…</p>
+        <p className="text-sm text-[var(--muted)]">Reading saved receipts from this browser…</p>
       </Card>
     );
   }
@@ -97,7 +101,7 @@ export function MakerConsole({ rfqs, accountId, makerName, networkId, contractId
               const mine = rfq.commits.find((c) => c.makerId === accountId);
               return (
                 <li key={rfq.id}>
-                  <Link href={`/rfqs/${rfq.id}`} className="block rounded-lg border border-[var(--border)] p-3 hover:border-[var(--accent)]">
+                  <div className="rounded-lg border border-[var(--border)] p-3 hover:border-[var(--accent)]"><Link href={`/rfqs/${rfq.id}`} className="block">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="mono text-sm font-semibold">
                         {assetLabel(rfq.sellAssetId)} → {assetLabel(rfq.buyAssetId)} · {formatUnits(rfq.sellAmount)}
@@ -111,6 +115,8 @@ export function MakerConsole({ rfqs, accountId, makerName, networkId, contractId
                       {rfq.id} · {mine?.status === "revealed" ? `revealed ${formatUnits(mine.receiveAmount)}` : "—"}
                     </p>
                   </Link>
+                  {receipts[rfq.id] && mine?.status==="committed"?<div className="mt-3 flex flex-wrap items-center gap-2"><Button type="button" onClick={()=>saveBackup(receipts[rfq.id])}>Download backup</Button><span className="text-[12px] text-[var(--muted)]">Keep the salt private until reveal.</span></div>:null}
+                  </div>
                 </li>
               );
             })}
@@ -155,16 +161,7 @@ function MakerRfqCard({
   const saltForReveal = receipt?.salt ?? saltInput;
   const amountForReveal = receipt?.receiveAmount ?? amount;
 
-  function downloadBackup() {
-    if (!receipt) return;
-    const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `sealquote-receipt-${receipt.rfqId}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
+  function downloadBackup() {if(receipt) saveBackup(receipt);}
 
   async function doCommit() {
     setLocalError(null);
@@ -253,10 +250,10 @@ function MakerRfqCard({
   }, [receipt, networkId, contractId, rfq, accountId]);
 
   return (
-    <article className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
+    <article className="sq-maker-card rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="mono text-base font-semibold">
+          <h3 className="sq-maker-pair mono text-base font-semibold">
             {assetLabel(rfq.sellAssetId)} → {assetLabel(rfq.buyAssetId)} · {formatUnits(rfq.sellAmount)}
           </h3>
           <p className="mono text-[13px] text-[var(--muted)]">
@@ -264,7 +261,7 @@ function MakerRfqCard({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Badge tone="accent">{rfq.phase}</Badge>
+          <Badge tone="accent">{rfq.phase==="COMMIT"?"Ready to commit":rfq.phase==="REVEAL"?"Ready to reveal":rfq.phase}</Badge>
           {mine ? <StatusBadge status={mine.status} /> : null}
         </div>
       </header>

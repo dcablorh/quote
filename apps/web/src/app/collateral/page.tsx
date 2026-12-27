@@ -1,28 +1,24 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Card, Notice } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
 import { pageActor } from "@/server/http";
 import { getBalances, requireActor } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function CollateralPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   const data = getBalances(state, actor);
   const orgEscrows = state.ledger.escrows.filter((e) => state.ledger.rfqs.find((r) => r.id === e.rfqId)?.orgId === actor.orgId);
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Collateral & balances</h1>
-        <p className="text-sm text-[var(--muted)]">
-          {actor.member.name} · {actor.orgId} · account <span className="mono">{actor.accountId}</span>
-        </p>
-      </div>
+      <WorkspaceHeading index="04" section="Capital / Ledger" title="Collateral & balances" description={`The asset-by-asset position for ${actor.member.name}. Reserved balances are not available to spend.`} aside={<p className="sq-terminal-note"><strong>ACTIVE ACCOUNT</strong><span className="mono">{actor.accountId}</span><small>{actor.orgId}</small></p>}/><div className="sq-balance-grid">{data.assets.map(a=>{const total=BigInt(a.available)+BigInt(a.locked);const reserved=total>0n?Number(BigInt(a.locked)*10000n/total)/100:0;return <article key={a.assetId} className="sq-balance-card"><p className="sq-kicker">{assetLabel(a.assetId)}</p><p className="sq-balance-value num">{formatUnits(a.available)}</p><p className="sq-balance-caption">Available</p><div className="sq-balance-track" aria-hidden="true"><span style={{width:`${Math.min(100,Math.max(0,reserved))}%`}}/></div><div className="sq-balance-footer"><span>Reserved <strong className="num">{formatUnits(a.locked)}</strong></span><span>Total <strong className="num">{formatUnits(total)}</strong></span></div></article>})}</div>
 
-      <Card title="Available and reserved balances">
-        <div className="overflow-x-auto">
+      <SectionLabel number="01" title="Balance ledger" description="Exact integer-derived amounts. Assets are never added together across different currencies."/><Card title="Available and reserved balances">
+        <div className="overflow-x-auto" role="region" aria-label="Asset balances table" tabIndex={0}>
           <table className="w-full min-w-[520px] border-collapse text-sm">
             <caption className="sr-only">Asset balances for the active account</caption>
             <thead>
@@ -47,11 +43,11 @@ export default async function CollateralPage() {
         </div>
       </Card>
 
-      <Card title="Locked escrow positions">
+      <SectionLabel number="02" title="Escrow book" description="A recorded history of the organization’s positions."/><Card title="Locked escrow positions">
         {orgEscrows.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No escrow positions recorded for your organization yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Escrow positions table" tabIndex={0}>
             <table className="w-full min-w-[680px] border-collapse text-sm">
               <caption className="sr-only">Escrow positions</caption>
               <thead>

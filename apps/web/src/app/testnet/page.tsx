@@ -1,3 +1,4 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import Link from "next/link";
 import { Card } from "@sealquote/ui";
 import { TestnetConsole } from "@/components/TestnetConsole";
@@ -9,11 +10,7 @@ export default function TestnetPage() {
   const contractId = process.env.SEALQUOTE_TESTNET_CONTRACT_ID || LATEST_TESTNET_CONTRACT_ID;
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <p className="text-sm font-semibold text-[var(--accent)]">Stellar Testnet</p>
-        <h1 className="text-[32px] font-semibold leading-10">Auction console</h1>
-        <p className="max-w-2xl text-[var(--muted)]">Open an RFQ with a treasury wallet, commit and reveal with three maker wallets, then settle using the winning wallet and an authenticated reference price.</p>
-      </header>
+      <WorkspaceHeading index="09" section="Protocol / Stellar Testnet" title="Auction console" description="Open an RFQ with a treasury wallet, commit and reveal with maker wallets, then settle using the winning wallet and an authenticated reference price. Wallet actions here use test funds." action={<WorkspaceLink href="/developers">Review protocol evidence</WorkspaceLink>}/><div className="sq-ticket-steps" aria-label="Testnet auction flow"><span><b>01</b> Connect wallet</span><span><b>02</b> Open / commit</span><span><b>03</b> Reveal</span><span><b>04</b> Verify ledger</span></div>
       {contractId ? <TestnetConsole contractId={contractId} /> : (
         <Card title="Awaiting a Testnet contract">
           <p className="mb-4 text-[var(--muted)]">This workspace needs a deployed SealQuote contract before it can prepare wallet transactions.</p>

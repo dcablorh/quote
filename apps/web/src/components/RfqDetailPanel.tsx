@@ -1,3 +1,5 @@
+import { MetricStrip, SectionLabel } from "./WorkspaceKit";
+import { CopyValue } from "./CopyValue";
 import { Badge, Card, DataRow, Notice, PhaseTimeline, StatusBadge, formatUtc } from "@sealquote/ui";
 import { RfqActions } from "./RfqActions";
 import { assetLabel, bpsToPct, countdown, formatUnits, shortHash, utc } from "@/lib/format";
@@ -22,7 +24,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
   const canSeeQuotes = ["REVEAL", "GRACE", "EXPIRED", "CLOSED"].includes(rfq.phase);
 
   return (
-    <div className="@container space-y-6">
+    <div className="@container sq-rfq-detail space-y-6">
       <Card
         title={title}
         action={
@@ -32,19 +34,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
           </div>
         }
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <h3 className="mono text-xl font-semibold">
-              {assetLabel(rfq.sellAssetId)} → {assetLabel(rfq.buyAssetId)}
-            </h3>
-            <p className="mono text-[13px] text-[var(--muted)]">{rfq.id}</p>
-          </div>
-          <p className="text-[13px] text-[var(--muted)]">
-            Deadline{" "}
-            <span className="mono text-[var(--ink)]">{utc(nextDeadline)}</span>{" "}
-            <span className="mono">({countdown(nextDeadline, rfq.now)})</span>
-          </p>
-        </div>
+        <div className="sq-rfq-heading flex flex-wrap items-start justify-between gap-3"><div><p className="sq-kicker">Fixed-size exchange</p><h3>{assetLabel(rfq.sellAssetId)} <span aria-hidden="true">→</span> {assetLabel(rfq.buyAssetId)}</h3><p className="mono text-[13px] text-[var(--muted)]">{rfq.id}</p></div><div className="sq-deadline"><p className="sq-kicker">Ledger deadline</p><strong className="num">{countdown(nextDeadline,rfq.now)}</strong><p className="mono text-[11px] text-[var(--muted)]">{utc(nextDeadline)}</p></div></div><div className="sq-rfq-values"><div><span>Sell amount</span><strong className="num">{formatUnits(rfq.sellAmount)} {assetLabel(rfq.sellAssetId)}</strong></div><div><span>Minimum receive</span><strong className="num">{formatUnits(rfq.minReceive)} {assetLabel(rfq.buyAssetId)}</strong></div></div>
 
         <div className="mt-4">
           <PhaseTimeline steps={steps} />
@@ -124,7 +114,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
                   <span className="mono">{rfq.settlement.ledgerSequence}</span>
                 </DataRow>
                 <DataRow label="Tx hash">
-                  <span className="mono break-all">{rfq.settlement.txHash}</span>
+                  <CopyValue value={rfq.settlement.txHash} label="Copy settlement transaction hash"/>
                 </DataRow>
               </dl>
             </div>
@@ -132,11 +122,11 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
         </Card>
       </div>
 
-      <Card title={`Bids (${rfq.commitCount} committed, ${rfq.revealedCount} revealed)`}>
+      <Card title={`Bids (${rfq.commitCount} committed, ${rfq.revealedCount} revealed)`}><div className="sq-bid-visibility"><span className="sq-bid-seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 6h18v12H3z M3 6l9 7 9-7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span><div><strong>{canSeeQuotes?"Reveal window reached":"Quotes are sealed"}</strong><p>{canSeeQuotes?"Only valid revealed bids display their amounts.":"Commitments are visible; bid amounts stay private until reveal."}</p></div></div>
         {rfq.commits.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No commitments yet. Makers can commit while the commit window is open.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Bid ledger table" tabIndex={0}>
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <caption className="sr-only">Commitments and revealed bids</caption>
               <thead>
@@ -231,7 +221,7 @@ export function RfqDetailPanel({ rfq, title = "RFQ detail" }: { rfq: RfqDetail; 
         {rfq.events.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">No ledger events yet.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Ledger evidence table" tabIndex={0}>
             <table className="w-full min-w-[620px] border-collapse text-sm">
               <caption className="sr-only">Ledger events for this RFQ</caption>
               <thead>

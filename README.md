@@ -2,7 +2,7 @@
 
 **SealQuote lets a business ask several dealers for a price on a trade, and keeps every offer hidden until bidding closes, so nobody can peek at or copy another dealer's offer.**
 
-The business says what it wants to sell and locks that money in the app. Dealers who are allowed to bid lock a deposit and send a sealed offer. The seal is a digital fingerprint of the offer, so the offer stays hidden but the dealer cannot change it later. When bidding closes, each dealer opens their seal. The best offer wins: the one that gives the business the most money back. If two offers are equal, the one sealed first wins, and if they are still equal, the dealer's own details decide. The order in which offers are opened never matters. Then both sides of the trade happen together, all at once, but only after the app checks that the reference price is recent and close to the agreed price. A dealer who does not open their offer, changes it, or fails to settle loses 20% of their deposit.
+The business says what it wants to sell and locks that money in the app. Dealers who are allowed to bid lock a deposit and send a sealed offer. The seal is a digital fingerprint of the offer, so the offer stays hidden but the dealer cannot change it later. When bidding closes, each dealer opens their seal. The best offer wins: the one that gives the business the most money back. If two offers are equal, the one sealed first wins, and if they are still equal, the dealer's own details decide. The order in which offers are opened never matters. Then both sides of the trade happen together, all at once, but only after the app checks that the reference price is recent and close to the agreed price. Failure to reveal a valid offer or settle as the winner can incur the penalty agreed in the individual auction ticket.
 
 ## Try it in two minutes (no wallet needed)
 
@@ -14,8 +14,8 @@ pnpm --filter @sealquote/web build
 pnpm --filter @sealquote/web start     # open http://localhost:3100/terminal
 ```
 
-1. Pick a person from the top bar (for example **Dana Okafor — Treasury Trader**).
-2. Open a request on **New RFQ**.
+1. Activate the previewed demo role or choose a different person in the top bar (for example **Dana Okafor — Treasury Trader**).
+2. Open **New RFQ**, review the exact amount, then confirm the simulated lock.
 3. Switch to each of the three dealers and seal a quote on the **Maker desk**.
 4. Advance the clock, reveal the quotes, pick the winner and settle.
 

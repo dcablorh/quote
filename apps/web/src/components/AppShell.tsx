@@ -53,11 +53,13 @@ export function AppShell({
   members,
   network,
   children,
+  sessionReady,
 }: {
   actor: ActorInfo | null;
   members: MemberOption[];
   network: { network: string; contractId: string; now: number; isLocalSim: boolean };
   children: React.ReactNode;
+  sessionReady:boolean;
 }) {
   const pathname = usePathname();
   const isTestnet = pathname === "/testnet";
@@ -122,10 +124,10 @@ export function AppShell({
   const nav = (
     <nav aria-label="Primary" className="flex flex-col gap-1">
       {NAV.map((item) => {
-        const active = pathname === item.href || (item.href !== "/terminal" && pathname?.startsWith(`${item.href}/`));
+        const active = pathname === item.href || (item.href === "/terminal" && Boolean(pathname?.startsWith("/rfqs/")) && pathname!=="/rfqs/new") || (item.href !== "/terminal" && pathname?.startsWith(`${item.href}/`));
+        const group=item.href==="/terminal"?"Trading desk":item.href==="/collateral"?"Operations":item.href==="/developers"?"Protocol":null;
         return (
-          <Link
-            key={item.href}
+          <div key={item.href}>{group?<p className="sq-nav-group">{group}</p>:null}<Link
             href={item.href}
             onClick={() => setDrawerOpen(false)}
             aria-current={active ? "page" : undefined}
@@ -136,7 +138,7 @@ export function AppShell({
             }`}
           >
             <NavIcon path={item.href}/><span className="sq-nav-label">{item.label}</span>
-          </Link>
+          </Link></div>
         );
       })}
     </nav>
@@ -207,13 +209,14 @@ export function AppShell({
                   </option>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name} — {m.orgName} ({m.role})
+                      {m.name} · {m.role} — {m.orgName}
                     </option>
                   ))}
                 </Select>
                 </>}
               </div>
             </div>
+            {!sessionReady && actor && !isTestnet && <div className="sq-session-activation"><span>Previewing {actor.role} · Activate this seeded demo identity before making simulated changes.</span><Button variant="primary" loading={switching} onClick={()=>switchMember(actor.memberId)}>Activate demo role</Button></div>}
             {memberError && <p className="px-4 pb-2 text-sm text-[var(--negative)]" role="alert">{memberError}</p>}
             <div id="mobile-nav" hidden={!drawerOpen} className="border-t border-[var(--border)] p-3 lg:hidden"
               onKeyDown={(event) => { if (event.key === "Escape") closeMenu(); }}>

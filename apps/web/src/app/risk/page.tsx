@@ -1,3 +1,4 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel, RatioBar } from "@/components/WorkspaceKit";
 import { Badge, Card, Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { RiskControls } from "@/components/RiskControls";
@@ -6,12 +7,12 @@ import { assetLabel, bpsToPct, formatUnits, utc } from "@/lib/format";
 import { can } from "@sealquote/domain";
 import { pageActor } from "@/server/http";
 import { getRisk, requireActor } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
 export default async function RiskPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   const risk = getRisk(state, actor);
   const canManage = can(actor.role, "risk:manage");
@@ -25,14 +26,9 @@ export default async function RiskPage() {
   return (
     <div className="space-y-4">
       <AutoRefresh intervalMs={8000} />
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Risk dashboard</h1>
-        <p className="text-sm text-[var(--muted)]">
-          Exposure by asset and counterparty, reference feed freshness, exception queue and emergency controls.
-        </p>
-      </div>
+      <WorkspaceHeading index="05" section="Control / Risk" title="Risk desk" description="Review locked exposure, the freshness of the reference feed and exceptions that need intervention."/><MetricStrip items={[{label:"Reference price",value:risk.oracle.snapshot?.price??"—",note:risk.oracle.live?"Live source":"Fixture — not live"},{label:"Settlement pauses",value:risk.paused,tone:risk.paused?"warning":undefined,note:"Finalized requests"},{label:"Exceptions",value:risk.exceptionQueue.length,tone:risk.exceptionQueue.length?"negative":undefined,note:"Expiry, default or refund"},{label:"Exposure lines",value:risk.exposure.length,note:"Organization and asset"}]}/>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="Reference feed">
           {risk.oracle.snapshot ? (
             <div className="space-y-2">
@@ -49,18 +45,11 @@ export default async function RiskPage() {
             <Notice tone="negative">Reference feed unavailable. Settlement is paused.</Notice>
           )}
         </Card>
-        <Card title="Settlement pauses">
-          <p className="num text-3xl font-semibold">{risk.paused}</p>
-          <p className="text-[13px] text-[var(--muted)]">Finalized RFQs currently paused by the oracle guard.</p>
-        </Card>
-        <Card title="Exception queue">
-          <p className="num text-3xl font-semibold">{risk.exceptionQueue.length}</p>
-          <p className="text-[13px] text-[var(--muted)]">RFQs needing expiry, default handling or refund.</p>
-        </Card>
+        <div className="lg:col-span-2"><DecisionPanel title="No reference means no settlement." description="The oracle guard can prevent settlement when the reference is stale or a revealed quote deviates beyond the auction's allowed limit. Expiry and refund paths remain available under the existing rules."><WorkspaceLink href="/terminal">Review requests</WorkspaceLink></DecisionPanel></div>
       </div>
 
-      <Card title="Exposure">
-        <div className="overflow-x-auto">
+      <SectionLabel number="01" title="Exposure by asset" description="Each asset has its own limit. The progress bar is a visual guide; exact utilization remains visible."/><Card title="Exposure">
+        <div className="overflow-x-auto" role="region" aria-label="Exposure table" tabIndex={0}>
           <table className="w-full min-w-[620px] border-collapse text-sm">
             <caption className="sr-only">Locked exposure by organization and asset</caption>
             <thead>
@@ -88,9 +77,7 @@ export default async function RiskPage() {
                     <td className="num py-2 pr-3 text-right">{e.limit ? formatUnits(e.limit) : "—"}</td>
                     <td className="num py-2">
                       {e.utilisationBps !== null ? (
-                        <Badge tone={e.utilisationBps > 9000 ? "negative" : e.utilisationBps > 7000 ? "warning" : "neutral"}>
-                          {bpsToPct(e.utilisationBps)}
-                        </Badge>
+                        <RatioBar value={e.utilisationBps} label={`Utilization ${bpsToPct(e.utilisationBps)}`}/>
                       ) : (
                         "no limit"
                       )}
@@ -103,7 +90,7 @@ export default async function RiskPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <SectionLabel number="02" title="Intervention" description="Investigate exceptions and manage limits with your current role."/><div className="grid gap-4 lg:grid-cols-2">
         <Card title="Exceptions">
           {risk.exceptionQueue.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">No exceptions. All RFQs are progressing normally.</p>

@@ -4,8 +4,8 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/newsreader";
 import "@fontsource-variable/newsreader/wght-italic.css";
 import { AppShell } from "@/components/AppShell";
-import { loadState, ledgerNow } from "@/server/store";
-import { pageActor } from "@/server/http";
+import { loadViewState, ledgerNow } from "@/server/store";
+import { currentActor, pageActor } from "@/server/http";
 
 export const metadata: Metadata = {
   title: "SealQuote — sealed-bid FX settlement",
@@ -13,8 +13,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const state = loadState();
-  const actor = await pageActor();
+  const state = loadViewState();
+  const authenticated = await currentActor();
+  const actor = authenticated ?? await pageActor();
   const members = state.members.map((m) => ({
     id: m.id,
     name: m.name,
@@ -33,6 +34,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AppShell
           actor={actor ? { memberId: actor.member.id, name: actor.member.name, role: actor.role, orgId: actor.orgId, title: actor.member.title } : null}
           members={members}
+          sessionReady={Boolean(authenticated)}
           network={network}
         >
           {children}

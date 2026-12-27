@@ -1,14 +1,15 @@
+import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Card, Notice } from "@sealquote/ui";
 import { assetLabel, bpsToPct, formatUnits, shortHash, utc } from "@/lib/format";
 import { pageActor } from "@/server/http";
 import { getAnalytics, requireActor } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = await pageActor();
   if (!actor) return <Notice tone="warning">Select a demo member to view analytics.</Notice>;
   requireActor(actor);
@@ -22,25 +23,12 @@ export default async function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Execution analytics</h1>
-        <p className="text-sm text-[var(--muted)]">Recomputed from recorded RFQ inputs. Failed trades never enter fill-price averages.</p>
-      </div>
+      <WorkspaceHeading index="06" section="Execution / Reporting" title="Execution analytics" description="Compare request outcomes from recorded RFQ inputs. Failed trades never enter fill-price averages." action={<WorkspaceLink href="/terminal">View request book</WorkspaceLink>}/><div className="sq-analytics-hero"><div><p className="sq-kicker">Recorded fill rate</p><p className="sq-analytics-number num">{m.rfqsTotal>0?bpsToPct(m.fillRateBps):"—"}</p><p>{m.rfqsSettled} settled of {m.rfqsTotal} recorded requests</p><div className="sq-analytics-track" aria-hidden="true"><span style={{width:`${Math.max(0,Math.min(100,m.fillRateBps/100))}%`}}/></div></div><div><p className="sq-kicker">Execution quality</p><p className="sq-analytics-number num">{m.rfqsSettled>0?`${m.avgPriceImprovementBps} bps`:"—"}</p><p>Average improvement against the creation reference. {m.rfqsSettled===0?"Waiting for the first settled trade.":"Recorded settlements only."}</p></div></div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Card title="Fill rate">
-          <p className="num text-3xl font-semibold">{bpsToPct(m.fillRateBps)}</p>
-          <p className="text-[13px] text-[var(--muted)]">
-            {m.rfqsSettled} settled of {m.rfqsTotal} RFQs
-          </p>
-        </Card>
         <Card title="Valid quotes per RFQ">
           <p className="num text-3xl font-semibold">{m.validQuotesPerRfq}</p>
           <p className="text-[13px] text-[var(--muted)]">Mean revealed quotes per auction</p>
-        </Card>
-        <Card title="Avg price improvement">
-          <p className="num text-3xl font-semibold">{m.avgPriceImprovementBps} bps</p>
-          <p className="text-[13px] text-[var(--muted)]">Versus creation reference snapshot</p>
         </Card>
         <Card title="Settlement failures">
           <p className="num text-3xl font-semibold">{m.settlementFailures}</p>
@@ -61,7 +49,7 @@ export default async function AnalyticsPage() {
         </Card>
       </div>
 
-      <Card title={`Settled trades (${data.trades.length})`}>
+      <SectionLabel number="01" title="Execution ledger" description="Inspect settled trades with the exact fee, reference and ledger timestamp."/><Card title={`Settled trades (${data.trades.length})`}>
         {data.trades.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">
             No settled trades yet.{" "}
@@ -71,7 +59,7 @@ export default async function AnalyticsPage() {
             to produce execution evidence.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Settled trades table" tabIndex={0}>
             <table className="w-full min-w-[900px] border-collapse text-sm">
               <caption className="sr-only">Settled trades</caption>
               <thead>

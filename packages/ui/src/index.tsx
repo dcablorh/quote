@@ -1,5 +1,6 @@
 "use client";
 
+import { cloneElement, isValidElement, useId } from "react";
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, ReactNode, SelectHTMLAttributes } from "react";
 
 type Tone = "neutral" | "positive" | "negative" | "warning" | "accent";
@@ -63,6 +64,8 @@ export function Button({
   return (
     <button
       {...rest}
+      type={rest.type ?? "button"}
+      aria-busy={loading || undefined}
       disabled={rest.disabled || loading}
       className={`tap-target inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
     >
@@ -83,13 +86,15 @@ export function Field({
   error?: string | null;
   children: ReactNode;
 }) {
+  const descriptionId=useId();
+  const control=isValidElement<{ "aria-invalid"?:boolean; "aria-describedby"?:string }>(children)?cloneElement(children,{"aria-invalid":error?true:undefined,"aria-describedby":hint||error?descriptionId:undefined}):children;
   return (
     <label className="block">
       <span className="mb-1 block text-[13px] font-medium leading-[18px] text-[var(--muted)]">{label}</span>
-      {children}
-      {hint && !error ? <span className="mt-1 block text-[13px] leading-[18px] text-[var(--muted)]">{hint}</span> : null}
+      {control}
+      {hint && !error ? <span id={descriptionId} className="mt-1 block text-[13px] leading-[18px] text-[var(--muted)]">{hint}</span> : null}
       {error ? (
-        <span role="alert" className="mt-1 block text-[13px] leading-[18px] text-[var(--negative)]">
+        <span id={descriptionId} role="alert" className="mt-1 block text-[13px] leading-[18px] text-[var(--negative)]">
           {error}
         </span>
       ) : null}
@@ -98,7 +103,7 @@ export function Field({
 }
 
 const controlClass =
-  "tap-target w-full rounded-lg border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:outline-none";
+  "tap-target w-full rounded-lg border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:outline-none aria-invalid:border-[var(--negative)]";
 
 export function Input(props: ComponentPropsWithRef<"input">) {
   return <input {...props} className={`${controlClass} ${props.className ?? ""}`} />;

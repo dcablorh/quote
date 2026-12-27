@@ -1,3 +1,4 @@
+import { WorkspaceHeading, MetricStrip, SectionLabel, WorkspaceLink } from "@/components/WorkspaceKit";
 import { Badge, Card, Notice } from "@sealquote/ui";
 import { WebhookForm } from "@/components/WebhookForm";
 import { shortHash, utc } from "@/lib/format";
@@ -5,7 +6,7 @@ import { can } from "@sealquote/domain";
 import { TESTNET_DEPLOYMENT } from "@sealquote/stellar";
 import { pageActor } from "@/server/http";
 import { getEvents, getNetworkInfo, requireActor } from "@/server/service";
-import { loadState } from "@/server/store";
+import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ const PROTOCOL = [
 ];
 
 export default async function DevelopersPage() {
-  const state = loadState();
+  const state = loadViewState();
   const actor = requireActor(await pageActor());
   const info = getNetworkInfo(state);
   const events = getEvents(state, actor, Math.max(0, state.ledger.ledgerSequence - 30)).slice(-30).reverse();
@@ -76,10 +77,7 @@ export default async function DevelopersPage() {
 
   return (
     <div className="sq-developer-page min-w-0 space-y-4">
-      <div>
-        <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Developers</h1>
-        <p className="text-sm text-[var(--muted)]">API surface, ledger events and Stellar 2026 protocol feature status.</p>
-      </div>
+      <WorkspaceHeading index="08" section="Protocol / Evidence" title="Developers" description="Read the API, inspect recorded ledger evidence and distinguish verified protocol capabilities from blocked work." action={<WorkspaceLink href="/testnet" primary>Open Testnet console</WorkspaceLink>}/><MetricStrip items={[{label:"Recorded Testnet transactions",value:TESTNET_DEPLOYMENT.verifiedTransactions.length,note:"Documented deployment evidence"},{label:"WASM size",value:TESTNET_DEPLOYMENT.wasmSizeBytes.toLocaleString("en-US"),note:"Bytes, pinned program"},{label:"HTTP endpoints",value:ENDPOINTS.length,note:"Documented API surface"}]}/>
 
       <Card title="Environment">
         <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
@@ -107,7 +105,7 @@ export default async function DevelopersPage() {
         ) : null}
       </Card>
 
-      <Card title="Latest Stellar Testnet Program">
+      <SectionLabel number="01" title="Recorded deployment" description="Follow the specific transaction evidence without confusing it with local simulation."/><Card title="Latest Stellar Testnet Program">
         <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
           <p>
             <span className="text-[var(--muted)]">Contract ID:</span>{" "}
@@ -164,7 +162,7 @@ export default async function DevelopersPage() {
         </p>
       </Card>
 
-      <Card title="HTTP API">
+      <SectionLabel number="02" title="Integration reference" description="Review endpoints, events and the current protocol feature record."/><Card title="HTTP API">
         <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="API endpoint table, horizontally scrollable">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <caption className="sr-only">API endpoints</caption>
