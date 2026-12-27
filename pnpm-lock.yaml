@@ -17,10 +17,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/manrope':
+      '@fontsource-variable/inter':
         specifier: 6.0.0
         version: 6.0.0
-      '@fontsource-variable/newsreader':
+      '@fontsource-variable/inter-tight':
         specifier: 6.0.0
         version: 6.0.0
       '@sealquote/domain':
@@ -174,11 +174,11 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource-variable/manrope@6.0.0':
-    resolution: {integrity: sha512-O4giCPekPifcPoOHtKctNVySRelMBhV90JWQr5hWvU/nwRndJ2vl18owMAxeGh4mn2FY2L4+nEyBKLt2wxm9nQ==}
+  '@fontsource-variable/inter@6.0.0':
+    resolution: {integrity: sha512-sMmOXLk3u91uicB3uoUosbHxmCsVDkUmoLLWerjtW84E7GM7+l7UWnL88QpLGBu+Q+LSVGRUAke1POLzaTCFng==}
 
-  '@fontsource-variable/newsreader@6.0.0':
-    resolution: {integrity: sha512-53a46pzbL3PY1V5Rnt/XktWfhitOuTCPwz/4nK8LOdGt5F+D1ttG3a9mA77YkqdTWnjiG6sYWvDFhYzJQTkVYw==}
+  '@fontsource-variable/inter-tight@6.0.0':
+    resolution: {integrity: sha512-wDp0SAEsQ9pP/907ABBf/jmRAsWj0mT5l+zUrLannFw5cG5aJYS4ElJRNwVb1UOM34yoCyc7rlrik9PH481rpw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1242,9 +1242,9 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.1
 
-  '@fontsource-variable/manrope@6.0.0': {}
+  '@fontsource-variable/inter@6.0.0': {}
 
-  '@fontsource-variable/newsreader@6.0.0': {}
+  '@fontsource-variable/inter-tight@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true

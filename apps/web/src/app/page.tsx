@@ -33,15 +33,24 @@ export default function Home() {
       <section className="sq-hero">
         <div className="sq-hero-inner">
           <div className="sq-hero-copy">
-            <div className="sq-kicker"><i aria-hidden="true"/> PRIVATE BIDS. OPEN RULES.</div>
-            <h1>Make the<br className="sq-br"/> market<br className="sq-br"/> <em>compete.</em></h1>
+            <div className="sq-kicker"><i aria-hidden="true"/> Private bids. Open rules.</div>
+            <h1>Make the market compete.</h1>
             <p>Invite dealers to price your treasury FX trade. Keep their offers sealed until the deadline, compare the bids and settle both sides together.</p>
             <div className="sq-actions"><Link href="/terminal" className="sq-primary">Try the trading desk <span aria-hidden="true">→</span></Link><Link href="/testnet" className="sq-secondary">Explore the contract <span aria-hidden="true">→</span></Link></div>
             <div className="sq-demo-note"><span aria-hidden="true">●</span> No wallet needed for the simulator.</div>
           </div>
-          <AuctionPreview />
+          <div className="sq-hero-preview">
+            <div className="sq-preview-glow" aria-hidden="true" />
+            <div className="sq-product-frame">
+              <header className="sq-frame-header"><div><SealMark /><strong>SealQuote</strong><span aria-hidden="true">/</span><span>Auction preview</span></div><span className="sq-frame-status"><span aria-hidden="true" />Interactive preview</span></header>
+              <div className="sq-frame-body">
+                <aside className="sq-frame-nav" aria-label="Explore the working desks"><p>Workspace</p><Link href="/terminal"><span aria-hidden="true">▤</span> Request book</Link><Link href="/rfqs/new"><span aria-hidden="true">＋</span> Create RFQ</Link><Link href="/maker"><span aria-hidden="true">◇</span> Maker desk</Link><Link href="/risk"><span aria-hidden="true">◉</span> Risk controls</Link><div className="sq-frame-nav-note"><span>Live preview</span><p>Try the three phases in this example without a wallet.</p></div></aside>
+                <AuctionPreview />
+              </div>
+            </div>
+          </div>
         </div>
-        <div className="sq-hero-foot"><span>01 / PRICE DISCOVERY</span><span>02 / COMMIT–REVEAL</span><span>03 / ATOMIC SETTLEMENT</span></div>
+        <div className="sq-hero-foot"><span><b>01</b> Price discovery</span><span><b>02</b> Commit–reveal</span><span><b>03</b> Atomic settlement</span></div>
       </section>
       <section id="product" className="sq-content sq-principles">
         <div className="sq-section-label"><span>01</span> THE PRINCIPLE</div>
@@ -64,7 +73,7 @@ export default function Home() {
             ["Treasury", "Create an RFQ, watch its phases, review revealed quotes and settle when the conditions are met.", "/terminal", "Trading terminal"],
             ["Dealer", "Commit a price, keep the opening secret safe, reveal on time and monitor collateral.", "/maker", "Maker desk"],
             ["Risk & operations", "Review exposure and reference-price controls, collateral, analytics and technical evidence.", "/risk", "Risk workspace"],
-          ].map(([role,description,href,action])=><article key={role}><span className="sq-role-index">—</span><h3>{role}</h3><p>{description}</p><Link href={href}>{action} <span aria-hidden="true">→</span></Link></article>)}
+          ].map(([role,description,href,action])=><article key={role}><span className="sq-role-index"><SealMark /></span><h3>{role}</h3><p>{description}</p><Link href={href}>{action} <span aria-hidden="true">→</span></Link></article>)}
         </div>
       </section>
       <section id="evidence" className="sq-evidence">

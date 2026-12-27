@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function WorkspaceHeading({ index, section, title, description, action, aside }: { index:string; section:string; title:string; description:string; action?:ReactNode; aside?:ReactNode }) {
-  return <header className="sq-page-heading"><div className="sq-page-heading-copy"><p className="sq-kicker"><span>{index}</span><span aria-hidden="true">/</span>{section}</p><h1>{title}</h1><p className="sq-page-intro">{description}</p>{action?<div className="sq-heading-action">{action}</div>:null}</div>{aside?<div className="sq-heading-aside">{aside}</div>:<div aria-hidden="true" className="sq-heading-stamp"><svg viewBox="0 0 130 96" fill="none"><path d="M10 24 65 5l55 19v48L65 91 10 72Z M10 24l55 24 55-24M65 48v43" stroke="currentColor" strokeWidth="1.5"/><path d="m24 29 41-14 40 14M23 66l42 15 42-15" stroke="currentColor" strokeDasharray="3 4"/><circle cx="65" cy="48" r="14" fill="var(--surface)" stroke="currentColor"/><path d="m60 48 4 4 7-8" stroke="currentColor" strokeWidth="1.5"/></svg></div>}</header>;
+  return <header className="sq-page-heading"><div className="sq-page-heading-copy"><p className="sq-kicker"><span>{index}</span><span aria-hidden="true">/</span>{section}</p><h1>{title}</h1><p className="sq-page-intro">{description}</p></div>{action||aside?<div className="sq-heading-controls">{aside?<div className="sq-heading-aside">{aside}</div>:null}{action?<div className="sq-heading-action">{action}</div>:null}</div>:null}</header>;
 }
 
 export function WorkspaceLink({href,children,primary=false}:{href:string; children:ReactNode; primary?:boolean}){

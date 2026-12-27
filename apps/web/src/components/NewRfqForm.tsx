@@ -134,11 +134,11 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-4">
+    <form onSubmit={submit} className="sq-ticket-form" noValidate>
+      <div className="sq-ticket-layout">
+        <div className="sq-ticket-sections">
           <Card title="01 · Pair and size" className="sq-ticket-card">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sq-ticket-fields">
               <Field label="Sell asset (locked by taker)" error={fieldErrors.sellAssetId}>
                 <Select value={draft.sellAssetId} onChange={(e) => set("sellAssetId", e.target.value)}>
                   {assets.map((a) => (
@@ -169,7 +169,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
           <Card title="02 · Eligible makers" className="sq-ticket-card">
             <fieldset>
               <legend className="sr-only">Eligible makers</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="sq-ticket-fields sq-maker-choices">
                 {makers.map((m) => {
                   const checked = draft.eligibleMakerIds.includes(m.accountId);
                   return (
@@ -196,12 +196,12 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
                   {fieldErrors.makers}
                 </p>
               ) : null}
-              <p className="mt-2 text-[13px] text-[var(--muted)]">Maker cap is 10 per RFQ to bound execution cost.</p>
+              <p className="mt-4 text-sm text-[var(--muted)]">Maker cap is 10 per RFQ to bound execution cost.</p>
             </fieldset>
           </Card>
 
           <Card title="03 · Windows, collateral and penalties" className="sq-ticket-card">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sq-ticket-field-group"><h3>Time windows</h3><div className="sq-ticket-fields">
               <Field label="Commit window (s)" error={fieldErrors.commitWindowSeconds}>
                 <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", preset(Number(e.target.value)))} />
               </Field>
@@ -211,6 +211,8 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
               <Field label="Grace window (s)" error={fieldErrors.graceWindowSeconds}>
                 <Input type="number" min={10} max={3600} value={draft.graceWindowSeconds} onChange={(e) => set("graceWindowSeconds", preset(Number(e.target.value)))} />
               </Field>
+              </div></div>
+              <div className="sq-ticket-field-group"><h3>Collateral and penalties</h3><div className="sq-ticket-fields">
               <Field label="Maker collateral" error={fieldErrors.makerCollateral}>
                 <Input inputMode="decimal" value={draft.makerCollateral} onChange={(e) => set("makerCollateral", e.target.value)} />
               </Field>
@@ -229,14 +231,16 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
               <Field label="Winner default penalty (bps)" hint="0–5000">
                 <Input type="number" min={0} max={5000} value={draft.winnerDefaultPenaltyBps} onChange={(e) => set("winnerDefaultPenaltyBps", Number(e.target.value))} />
               </Field>
+              </div></div>
+              <div className="sq-ticket-field-group"><h3>Execution fee</h3><div className="sq-ticket-fields">
               <Field label="Execution fee (bps)" hint="0–500">
                 <Input type="number" min={0} max={500} value={draft.feeBps} onChange={(e) => set("feeBps", Number(e.target.value))} />
               </Field>
-            </div>
+            </div></div>
           </Card>
 
           <Card title="04 · Oracle risk guard" className="sq-ticket-card">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sq-ticket-fields">
               <Field label="Max reference age (s)">
                 <Input type="number" min={10} max={3600} value={draft.oracleMaxAgeSeconds} onChange={(e) => set("oracleMaxAgeSeconds", Number(e.target.value))} />
               </Field>
@@ -250,10 +254,10 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
           </Card>
         </div>
 
-        <div className="sq-ticket-preview space-y-4">
+        <div className="sq-ticket-preview">
           <Card title="Review ticket">
             <p className="sq-kicker">Fixed sell quantity</p><p className="sq-ticket-preview-title num">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</p><p className="mb-4 text-sm text-[var(--muted)]">Minimum receive {draft.minReceive} {assetLabel(draft.buyAssetId)} · {draft.eligibleMakerIds.length} makers</p>
-            <dl className="space-y-2 text-sm">
+            <dl className="sq-review-terms text-sm">
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Taker reserve</dt>
                 <dd className="num">

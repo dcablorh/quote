@@ -36,10 +36,17 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <AutoRefresh />
-      <WorkspaceHeading index="01" section="Trading / Requests" title="Trading terminal" description={`${actor.member.name} · ${actor.member.title}. Compare sealed requests, review ledger-confirmed phases and act when the window opens.`} action={canCreate?<WorkspaceLink href="/rfqs/new" primary>New RFQ</WorkspaceLink>:actor.role==="maker"?<WorkspaceLink href="/maker" primary>Open maker desk</WorkspaceLink>:undefined} aside={<p className="sq-terminal-note"><strong>REQUEST FOR QUOTE</strong><span>Private until reveal.<br/>Deterministic by design.</span></p>}/>
+      <WorkspaceHeading index="01" section="Trading / Requests" title="Trading terminal" description={`${actor.member.name} · ${actor.member.title}. Compare sealed requests, review ledger-confirmed phases and act when the window opens.`} action={canCreate?<WorkspaceLink href="/rfqs/new" primary>New RFQ</WorkspaceLink>:actor.role==="maker"?<WorkspaceLink href="/maker" primary>Open maker desk</WorkspaceLink>:undefined}/>
 
       <MetricStrip label="Visible request summary" items={[{label:"Visible requests",value:rfqs.length,note:"For your active role"},{label:"Open auctions",value:rfqs.filter(r=>r.status==="open").length,note:"Commit or reveal"},{label:"Finalized",value:rfqs.filter(r=>r.status==="finalized").length,note:"Awaiting ledger settlement"},{label:"Settled",value:rfqs.filter(r=>r.status==="settled").length,note:"Recorded outcomes"}]}/>
-      <SectionLabel number="01" title="Request book" description="Select a request to inspect the terms, bid record and permitted actions."/><div className="grid items-start gap-5 md:grid-cols-[minmax(200px,0.75fr)_minmax(0,1.8fr)] min-[86.25rem]:grid-cols-[270px_minmax(0,1fr)_250px]">
+      <section className="sq-terminal-book" aria-label="Request book">
+      <SectionLabel number="01" title="Request book" description={rfqs.length?"Select a request to inspect the terms, bids and permitted actions.":"Create a request when you're ready to invite eligible makers."}/>
+      {rfqs.length===0 ? (
+        canCreate ? <div className="sq-terminal-welcome sq-terminal-welcome-wide">
+          <div><p className="sq-welcome-kicker">No RFQs yet</p><h3>Make your first sealed request.</h3><p>Set the amount and eligible makers. Compare verified reveals, then review settlement conditions.</p><Link href="/rfqs/new" className="sq-workspace-link sq-link-primary tap-target">Create an RFQ <span aria-hidden="true">→</span></Link></div>
+          <ol aria-label="How to get started"><li><span>01</span><div><strong>Set the terms</strong><p>Choose the assets, exact size and eligible makers.</p></div></li><li><span>02</span><div><strong>Collect sealed quotes</strong><p>Offers stay private until the reveal window.</p></div></li><li><span>03</span><div><strong>Reveal and settle</strong><p>Compare eligible bids before settlement.</p></div></li></ol>
+        </div> : <Card><EmptyState title="No RFQs yet" description="No requests are visible to your current role. Switch to a demo member or wait for eligible requests."/></Card>
+      ) : <div className="sq-terminal-grid">
         <div className="space-y-4">
           <RfqBlotter rfqs={rfqs} selectedId={selectedId} canCreate={canCreate} now={now}/>
         </div>
@@ -49,20 +56,14 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
             <Notice tone="negative">{detailError}</Notice>
           ) : detail ? (
             <RfqDetailPanel rfq={detail} />
-          ) : (
-            <Card title="Selected RFQ">
-              {canCreate ? <div className="sq-terminal-welcome">
-                <p className="sq-welcome-kicker">GET STARTED</p>
-                <h3>Make your first sealed request.</h3>
-                <p>Set the amount and eligible makers. Compare verified reveals, then review settlement conditions.</p>
-                <ol><li><span>01</span> Set the terms</li><li><span>02</span> Collect sealed quotes</li><li><span>03</span> Reveal and settle</li></ol>
-                <Link href="/rfqs/new" className="tap-target inline-flex items-center gap-3 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)]">Create an RFQ <span aria-hidden="true">→</span></Link>
-              </div> : <EmptyState title="No RFQ selected" description="Select an available request from the blotter. Your current role cannot create a new request." />}
-            </Card>
-          )}
+          ) : <Card title="Selected RFQ"><EmptyState title="No RFQ selected" description="Choose a request from the list to inspect its terms." /></Card>}
         </div>
 
-        <div className="grid gap-4 md:col-span-2 md:grid-cols-2 min-[86.25rem]:col-span-1 min-[86.25rem]:grid-cols-1">
+      </div>}
+      </section>
+      <section className="sq-terminal-support" aria-label="Market and controls">
+        <SectionLabel number="02" title="Market and controls" description="Check reference source, settlement rules and simulation controls."/>
+        <div className="sq-support-grid">
           <Card title="Reference feed">
             {oracle.snapshot ? (
               <div className="space-y-2">
@@ -96,7 +97,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
             </Card>
           ) : null}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

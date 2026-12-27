@@ -39,7 +39,7 @@ export default async function NewRfqPage() {
 
   return (
     <div className="space-y-4">
-      <WorkspaceHeading index="02" section="Trading / Create" title="New sealed-bid RFQ" description="Build the auction ticket in four clear sections. Review the exact size, maker eligibility and lock terms before opening." action={<WorkspaceLink href="/terminal">Back to terminal</WorkspaceLink>}/><div className="sq-ticket-steps" aria-label="Ticket sections"><span><b>01</b> Pair & amount</span><span><b>02</b> Makers</span><span><b>03</b> Windows & collateral</span><span><b>04</b> Review</span></div>
+      <WorkspaceHeading index="02" section="Trading / Create" title="New sealed-bid RFQ" description="Build the auction ticket in four clear sections. Review the exact size, maker eligibility and lock terms before opening." action={<WorkspaceLink href="/terminal">Back to terminal</WorkspaceLink>}/>
       {makers.length === 0 ? (
         <Notice tone="warning">No approved maker counterparties are registered for {actor.orgId}. Add them in Settings first.</Notice>
       ) : (

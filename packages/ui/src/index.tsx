@@ -32,7 +32,7 @@ export function Card({ children, className = "", title, action }: { children: Re
 
 export function Badge({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] font-medium leading-[18px] ${toneClasses[tone]}`}>
+    <span className={`inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 text-[13px] font-medium leading-[18px] ${toneClasses[tone]}`}>
       {children}
     </span>
   );
@@ -56,7 +56,7 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "danger" | "ghost"; loading?: boolean }) {
   const styles = {
-    primary: "bg-[var(--accent)] text-[var(--accent-ink)] border-transparent hover:opacity-90",
+    primary: "bg-[var(--primary)] text-[var(--primary-ink)] border-transparent hover:opacity-90",
     secondary: "bg-[var(--surface-2)] text-[var(--ink)] border-[var(--border)] hover:border-[var(--accent)]",
     danger: "bg-transparent text-[var(--negative)] border-[color-mix(in_srgb,var(--negative)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--negative)_10%,transparent)]",
     ghost: "bg-transparent text-[var(--muted)] border-transparent hover:text-[var(--ink)]",
@@ -67,7 +67,7 @@ export function Button({
       type={rest.type ?? "button"}
       aria-busy={loading || undefined}
       disabled={rest.disabled || loading}
-      className={`tap-target inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
+      className={`tap-target inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${styles} ${className}`}
     >
       {loading ? <span aria-hidden className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : null}
       {children}
@@ -103,7 +103,7 @@ export function Field({
 }
 
 const controlClass =
-  "tap-target w-full rounded-lg border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:outline-none aria-invalid:border-[var(--negative)]";
+  "tap-target w-full rounded-[10px] border border-[var(--border)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--focus)] focus:outline-none aria-invalid:border-[var(--negative)]";
 
 export function Input(props: ComponentPropsWithRef<"input">) {
   return <input {...props} className={`${controlClass} ${props.className ?? ""}`} />;

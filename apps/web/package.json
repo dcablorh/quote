@@ -10,8 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/manrope": "6.0.0",
-    "@fontsource-variable/newsreader": "6.0.0",
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/inter-tight": "6.0.0",
     "@sealquote/domain": "workspace:*",
     "@sealquote/stellar": "workspace:*",
     "@sealquote/ui": "workspace:*",

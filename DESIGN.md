@@ -1,16 +1,17 @@
 # SealQuote — design system
 
-**Direction:** a private auction expressed through a printed trading ledger. Brand mark: original six-sided seal with a symmetric quote fold. The existing product name and protocol are unchanged.
+**Current direction (third pass):** architectural white editorial, following the user-provided Attio style reference. Keep the original six-sided SealQuote mark and distinct sealed-auction product; do not imitate Attio proprietary assets or testimonials.
 
 ## Visual language
 
-- Editorial public site: warm paper #F5F4EB; forest ink #182820; pale market lime #DCEAA6; line #D4D7C9. Tonal paper/olive gradients and fine ruled grid are confined to the hero and evidence section. No purple glows, glass, decorative 3D or stock illustrations.
-- Workspace light: canvas #F5F4EF, surface #FDFCF8, secondary #EDEEE4, ink #1D2B22, muted #556154, line #D1D6C7, interactive forest #344D35; selected #DBE6C7. Dark mode uses deep forest and light ink. Semantic positive, negative and warning colors are reserved for actual states.
-- Type: self-hosted Manrope Variable for interface and body, Newsreader Variable for editorial and page titles, existing monospace with tabular numerals for amounts and ledgers. Both typefaces installed as exact Fontsource 6.0.0 dependencies (SIL OFL 1.1 licenses in package distributions); no runtime CDN.
-- Spacing: 4px base; 8/12/16/24/32/48/64. Public sections use generous fluid padding. Controls at least 44px; thin borders, modest radii, limited elevation; normal content is mostly flat.
-- Navigation: explicit persistent desktop icon rail, expanded by default; the sidebar toggle supports reducing it to 74px. Text labels remain accessible when hidden, mobile uses an explicit drawer with Escape and focus return. Demo member, network and theme controls stay available; no wallet actions are hidden behind decoration.
-- Motion: original sealed-envelope preview changes only when the user chooses Seal, Reveal or Settle; small entrance and press effects; no animation delays a confirmation. Respect reduced motion. No prices are visible in the illustrative sealed stage.
-- Status: retain actual local simulation versus Stellar test network distinction; no redundant promotional badges. Exact amounts, timestamps, risk warnings, validation errors and quote privacy rules remain in the existing flows. Do not imply a demo action or prepared wallet transaction settled real money.
+- **Light:** white #FFFFFF canvas and surfaces, #F4F5F6 secondary paper, ink #1C1D1F, muted #60646B, #E4E7EC borders. Graphite #232529 primary controls with white foreground; cobalt #266DF0 as the single brand accent. Derived cobalt #1E59C3 for small text and #EDF3FF selected backgrounds; ensure contrast on tinted surfaces. Positive #17643D, negative #A12632 and warning #825018 communicate genuine outcomes only. Quiet low-opacity blue-grey shadows beneath elevated content and product preview.
+- **Dark:** #17191D canvas, #1E2126 surface, #282C33 second surface, #F4F5F6 text, #B7BFCA muted, #3A414C divider; light inverted primary with #232529 text and brighter cobalt #82A9FF/#9CBBFF. Semantic tones remain independently legible.
+- **Type:** locally served Inter Variable (interface) with ss03 and Inter Tight Variable (display), exact Fontsource 6.0.0, SIL OFL 1.1. 600 weight and tight tracking for headings, 400–550 body/actions, tabular amounts and mono identifiers. No testimonials to justify serif pullquotes. Marketing titles 44–76px responsive; section headings 39–64px; workspace titles 34–48px.
+- **Spacing and radius:** 4px base; 8/12/16/24/32/48/64. Public content capped at 1440px, 72–120px section rhythm. Controls ≥44px touch targets, 10px radius, cards 11–14px, chips 7px.
+- **Navigation:** desktop icon rail, manual collapse to 74px; light monochrome sidebar with subtle cobalt active state. Mobile drawer with Escape and focus return. Demo member, network, and theme remain accessible.
+- **Marketing:** centered truthful headline and primary/secondary actions, actual interactive sealed auction in original app-like product preview below. Link preview sidebar to real working pages; no fake controls, logos or claims. Process, roles, test-network receipt, FAQ, final CTA and black footer remain. Cool blue low-opacity shadow localized to the product frame.
+- **Motion:** original sealed bid preview responds to user choosing Seal, Reveal or Settle, with small 150–200ms feedback, no delay on financial confirmation and no auto-reveal. Honor reduced motion.
+- **State:** distinguish local fixture simulation and wallet-signed Stellar Testnet. Exact amounts, timestamps, risk warnings, validation errors, quote privacy and confirmation safeguards remain. No real-fund settlement or production audit claim.
 
 ## Migration & verification
 
@@ -23,9 +24,9 @@ Developer evidence now wraps full contract/token identifiers on small screens an
 
 ## Workspace transformation — second pass
 
-The product is a desk, not a price ticker. Lead with the current role, exact terms, permissions and phase, then put the action beside its consequences. Keep the established SealQuote wordmark, paper/forest colorway and self-hosted type. The landing's existing complete visitor journey and interactive seal are retained; the terminal, ticket, maker, controls and evidence screens now have a second level of purpose-built UI.
+The product is a desk, not a price ticker. Lead with the current role, exact terms, permissions and phase, then put the action beside its consequences. Keep the established SealQuote wordmark and use the canonical current white/graphite/cobalt direction and locally served Inter type. The landing's existing complete visitor journey and interactive seal are retained; the terminal, ticket, maker, controls and evidence screens now have a second level of purpose-built UI.
 
-- Each working area uses a numbered section label, editorial title, short task copy and at most one leading route action. Original seal-line ornament is decorative and removed at narrow widths; do not repeat it as actionable UI.
+- Each working area uses a numbered section label, editorial title, short task copy and at most one leading route action. Remove header decoration on operational pages after the user spacing review; use genuine context or a route action instead.
 - Use a metric strip or asset-specific balance cards for actual recorded numbers. Analytics shows fill rate and improvement only when a corresponding observation exists. Ratio bars represent actual utilization; exact percentages are always visible. Never add balances across assets.
 - Filter and search the request book in place without changing authorization or hiding selected detail; supply a clear-filter empty state. Selected cards have both border and selection treatment. Risk exceptions, reference source, and stale/fixture disclosures are always explicit.
 - The RFQ form uses numbered sections and a sticky review panel on desktop, stacked on mobile. Review uses integer-safe decimal parsing, explicit asset and fee details, and a native modal dialog for simulated lock confirmation. Cancellation and irreversible ledger actions use the same dialog and retain exact asset/amount, network and contract. Escape and Go back dismiss without mutation; pending actions disable further submission. Keep draft values after a rejected request. Shared fields mark errors and link descriptions; buttons announce loading.
@@ -34,3 +35,9 @@ The product is a desk, not a price ticker. Lead with the current role, exact ter
 - Loading skeletons, no-results states, role-gated guidance, retryable route error, accessible scroll regions and readable long identifiers are shared system elements. Motion is 120–180ms, quick and feedback-led; reduced motion disables non-essential animation. Dialog, button feedback and analytics are the only newly introduced motion surfaces; no new animation or chart library.
 
 Implementation: `globals.css`, `WorkspaceKit.tsx`, `WorkspaceLoading.tsx`, `ConfirmDialog.tsx`, `CopyValue.tsx`, `RfqBlotter.tsx`, existing route components and `packages/ui/src/index.tsx`. Permission and cash-handling safeguards remain in AGENTS.md and underlying APIs/contracts.
+
+Third-pass provenance and actual verification: docs/doitwell/architectural-redesign.md. Earlier workspace-transformation.md is historical forest-paper evidence, not current palette.
+
+## Desktop breathing room — user review revision
+
+The terminal uses a single generous empty-state canvas rather than redundant nested cards. Populated request book and selected detail form a spacious two-column workspace (≥1180px); reference feed, policy and simulation controls occupy a separate section beneath. New RFQ has a two-column form/review only at wide desktop sizes, 24–28px card/field grouping, distinctly labeled time windows, collateral/penalties and execution fee, and an airy exact review panel. Desktop app gutters up to 48px, sections 32px, card padding 24px, 46–48px inputs, 12px table-row breathing room. Working headings place an actual route action to the right rather than decorative seal stamps; mobile stacks all task content with smaller 16px gutters and 20–24px gaps. Preserve every financial field, role gate and explicit confirmation.
