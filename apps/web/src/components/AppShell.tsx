@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge, Button, Select } from "@sealquote/ui";
+import { SealMark } from "./SealMark";
 
 interface ActorInfo {
   memberId: string;
@@ -18,6 +19,21 @@ interface MemberOption {
   name: string;
   role: string;
   orgName: string;
+}
+
+const ICON_PATHS: Record<string, string> = {
+  "/terminal": "M3 4h18v16H3z M3 9h18 M9 9v11",
+  "/rfqs/new": "M5 3h10l4 4v14H5z M14 3v5h5 M12 12v6 M9 15h6",
+  "/maker": "M3 8l9-5 9 5v8l-9 5-9-5z M3 8l9 5 9-5 M12 13v8",
+  "/collateral": "M4 7h16v13H4z M7 7V4h10v3 M8 12h8 M10 16h4",
+  "/risk": "M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M12 8v5 M12 16h.01",
+  "/analytics": "M4 20V4 M4 20h17 M8 16v-5 M13 16V7 M18 16v-3",
+  "/settings": "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l3 3 M15 15l3 3 M6 18l3-3 M15 9l3-3 M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0",
+  "/developers": "M8 6l-5 6 5 6 M16 6l5 6-5 6 M14 4l-4 16",
+  "/testnet": "M8 3h8 M10 3v6l-6 9a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-9V3 M7 15h10",
+};
+function NavIcon({ path }: { path: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={ICON_PATHS[path]} /></svg>;
 }
 
 const NAV = [
@@ -46,6 +62,7 @@ export function AppShell({
   const pathname = usePathname();
   const isTestnet = pathname === "/testnet";
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [memberError, setMemberError] = useState("");
   const [now, setNow] = useState(network.now);
@@ -58,6 +75,7 @@ export function AppShell({
 
   useEffect(() => {
     const preference = localStorage.getItem("sealquote:theme");
+    setCompact(localStorage.getItem("sealquote:compact-nav") === "true");
     if (preference === "dark" || preference === "light") {
       setTheme(preference);
       document.documentElement.dataset.theme = preference;
@@ -69,6 +87,12 @@ export function AppShell({
     document.documentElement.dataset.theme = next;
     localStorage.setItem("sealquote:theme", next);
     setTheme(next);
+  }
+
+  function toggleNav() {
+    const next = !compact;
+    setCompact(next);
+    localStorage.setItem("sealquote:compact-nav", String(next));
   }
 
   function closeMenu() {
@@ -105,11 +129,13 @@ export function AppShell({
             href={item.href}
             onClick={() => setDrawerOpen(false)}
             aria-current={active ? "page" : undefined}
-            className={`tap-target flex items-center rounded-lg px-3 py-2 text-sm transition-colors duration-150 ${
+            aria-label={item.label}
+            title={item.label}
+            className={`sq-nav-link tap-target flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150 ${
               active ? "app-nav-active font-semibold text-[var(--ink)]" : "text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
           >
-            {item.label}
+            <NavIcon path={item.href}/><span className="sq-nav-label">{item.label}</span>
           </Link>
         );
       })}
@@ -117,18 +143,18 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen">
+    <div className={`sq-workspace min-h-screen ${compact ? "sq-nav-compact" : ""}`}>
       <a href="#main" className="skip-link">
         Skip to content
       </a>
       <div className="mx-auto flex max-w-[1440px]">
-        <aside className="hidden w-[232px] shrink-0 border-r border-[var(--border)] bg-[var(--surface-2)] p-4 lg:flex lg:min-h-screen lg:flex-col">
-          <Link href="/" className="mb-6 block px-2">
-            <span className="text-lg font-semibold tracking-tight">SealQuote</span>
-            <span className="block text-[13px] leading-[18px] text-[var(--muted)]">Sealed-bid settlement</span>
+        <aside className="sq-sidebar hidden shrink-0 border-r border-[var(--border)] bg-[var(--surface-2)] p-3 lg:flex lg:min-h-screen lg:flex-col">
+          <Link href="/" aria-label="SealQuote home" title="SealQuote home" className="sq-sidebar-brand mb-5 flex items-center gap-3 px-2">
+            <SealMark/><span className="sq-nav-label"><span className="text-lg font-extrabold tracking-tight">SealQuote.</span><span className="block text-[11px] text-[var(--muted)]">Trading workspace</span></span>
           </Link>
+          <button type="button" className="sq-sidebar-toggle tap-target" onClick={toggleNav} aria-label={compact ? "Expand navigation" : "Collapse navigation"} aria-pressed={compact} title={compact ? "Expand navigation" : "Collapse navigation"}><span aria-hidden="true">{compact ? "→" : "←"}</span><span className="sq-nav-label">Collapse navigation</span></button>
           {nav}
-          <div className="mt-auto pt-4">
+          <div className="sq-sidebar-note mt-auto pt-4">
             <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3 text-[13px] leading-[18px]">
               <p className="font-medium text-[var(--ink)]">{isTestnet ? "Stellar Testnet console" : network.network === "local-sim" ? "Local simulation" : "Stellar testnet"}</p>
               <p className="mt-1 text-[var(--muted)]">
@@ -141,8 +167,8 @@ export function AppShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]">
-            <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+          <header className="sq-workspace-header sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]">
+            <div className="sq-header-row flex flex-wrap items-center gap-2 px-4 py-2">
               <Button
                 variant="ghost"
                 id="mobile-menu-toggle"
@@ -160,7 +186,7 @@ export function AppShell({
               {!isTestnet && <span className="mono hidden text-[13px] text-[var(--muted)] sm:inline" aria-label="Ledger time">
                 {new Date(now * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC
               </span>}
-              <div className="ml-auto flex items-center gap-2">
+              <div className="sq-header-actions ml-auto flex min-w-0 items-center gap-2">
                 <Button variant="ghost" onClick={toggleTheme} aria-label="Toggle color theme">
                   {theme === "dark" ? "Light" : "Dark"}
                 </Button>
@@ -170,7 +196,7 @@ export function AppShell({
                 </label>
                 <Select
                   id="member-switch"
-                  className="w-auto max-w-[230px]"
+                  className="sq-member-select w-auto max-w-[230px]"
                   value={actor?.memberId ?? ""}
                   disabled={switching}
                   onChange={(e) => switchMember(e.target.value)}
@@ -194,7 +220,7 @@ export function AppShell({
               {nav}
             </div>
           </header>
-          <main id="main" className="flex-1 p-4 md:p-6">
+          <main id="main" className="sq-workspace-main min-w-0 flex-1 p-4 md:p-6">
             {!actor && !isTestnet ? (
               <div className="mx-auto max-w-xl rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
                 <h1 className="text-2xl font-semibold leading-8">Choose a demo member</h1>

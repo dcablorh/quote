@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, Card, EmptyState, Notice, StatusBadge } from "@sealquote/ui";
+import { can } from "@sealquote/domain";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { RfqDetailPanel } from "@/components/RfqDetailPanel";
 import { SimControls } from "@/components/SimControls";
@@ -27,6 +28,7 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
   }
   const oracle = getOracle(state);
   const now = ledgerNow(state);
+  const canCreate = can(actor.role, "rfq:create");
   const canSim = state.ledger.network === "local-sim" && ["admin", "trader", "maker", "risk"].includes(actor.role);
 
   return (
@@ -39,26 +41,31 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
             {actor.member.name} · {actor.member.title}. Ledger-confirmed phase, UTC deadlines and sealed bids.
           </p>
         </div>
-        <Link
+        {canCreate && <Link
           href="/rfqs/new"
           className="tap-target inline-flex items-center rounded-lg border border-transparent bg-[var(--accent)] px-4 py-2 text-sm font-medium text-[var(--accent-ink)]"
         >
           New RFQ
-        </Link>
+        </Link>}
       </div>
 
+      <dl className="sq-terminal-snapshot" aria-label="Visible request summary">
+        <div><dt>Visible requests</dt><dd>{rfqs.length}</dd></div>
+        <div><dt>Open auctions</dt><dd>{rfqs.filter((r) => r.status === "open").length}</dd></div>
+        <div><dt>Settled</dt><dd>{rfqs.filter((r) => r.status === "settled").length}</dd></div>
+      </dl>
       <div className="grid items-start gap-6 md:grid-cols-[minmax(200px,0.75fr)_minmax(0,1.8fr)] min-[86.25rem]:grid-cols-[270px_minmax(0,1fr)_250px]">
         <div className="space-y-4">
           <Card title={`RFQ blotter (${rfqs.length})`}>
             {rfqs.length === 0 ? (
               <EmptyState
                 title="No RFQs yet"
-                description="Create the first sealed-bid RFQ to invite makers to commit quotes."
-                action={
+                description={canCreate ? "Create the first sealed-bid RFQ to invite makers to commit quotes." : "No requests are visible to your current role."}
+                action={canCreate ? (
                   <Link href="/rfqs/new" className="text-sm text-[var(--accent)] underline">
                     Create an RFQ
                   </Link>
-                }
+                ) : undefined}
               />
             ) : (
               <ul className="space-y-2">
@@ -104,7 +111,13 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
             <RfqDetailPanel rfq={detail} />
           ) : (
             <Card title="Selected RFQ">
-              <EmptyState title="No RFQ selected" description="Select an RFQ from the blotter or create a new one." />
+              {canCreate ? <div className="sq-terminal-welcome">
+                <p className="sq-welcome-kicker">GET STARTED</p>
+                <h3>Make your first sealed request.</h3>
+                <p>Set the amount and eligible makers. Compare verified reveals, then review settlement conditions.</p>
+                <ol><li><span>01</span> Set the terms</li><li><span>02</span> Collect sealed quotes</li><li><span>03</span> Reveal and settle</li></ol>
+                <Link href="/rfqs/new" className="tap-target inline-flex items-center gap-3 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--accent-ink)]">Create an RFQ <span aria-hidden="true">→</span></Link>
+              </div> : <EmptyState title="No RFQ selected" description="Select an available request from the blotter. Your current role cannot create a new request." />}
             </Card>
           )}
         </div>

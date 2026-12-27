@@ -1,55 +1,81 @@
 import Link from "next/link";
 import { AuctionPreview } from "@/components/AuctionPreview";
+import { SealMark } from "@/components/SealMark";
+import "./landing.css";
 
 const stages = [
-  { title: "Open", detail: "The treasury sets the exact sell amount, minimum receive, eligible makers, and deadlines." },
-  { title: "Commit", detail: "Makers lock collateral and submit a commitment. The quote and salt stay with each maker." },
-  { title: "Reveal", detail: "Makers disclose their quotes after commit closes. The contract matches each quote to its commitment." },
-  { title: "Settle", detail: "The best eligible net quote wins. Both asset transfers execute in a single transaction." },
+  { title: "Set the terms.", detail: "A treasury specifies the asset, exact sell amount, minimum receive, eligible dealers and deadlines. The funds are reserved." },
+  { title: "Seal the offers.", detail: "Each eligible dealer locks collateral and commits a fingerprint of their quote. Competing offers remain hidden." },
+  { title: "Open the seals.", detail: "After the deadline, dealers reveal their original quote. The contract checks each against its commitment." },
+  { title: "Settle together.", detail: "The highest eligible net receive wins. If the reference price passes the freshness and deviation checks, both asset transfers execute in one transaction." },
 ];
-
+const principles = [
+  { n: "01", title: "No peeking.", text: "Keep offer amounts private until the reveal window. A commitment binds a dealer to the offer without disclosing its price." },
+  { n: "02", title: "Rules before bids.", text: "The minimum receive, eligible dealers, collateral and deadlines are fixed before offers arrive. The winner is selected by a deterministic rule." },
+  { n: "03", title: "Real settlement evidence.", text: "Both sides move together or neither does. If the reference price is stale or outside the permitted range, settlement pauses." },
+];
+const questions = [
+  ["What is an RFQ?", "A request for quote is a request for dealers to price a fixed trade. Instead of calling them individually, the treasury can ask several eligible dealers at once."],
+  ["Can anyone change a sealed quote?", "A dealer opens its original commitment with the quote and secret salt. The program rejects a reveal that does not match the original commitment."],
+  ["How does SealQuote choose a winner?", "The highest eligible net receive wins. If two offers tie, the earliest commitment wins; the maker ID resolves any remaining tie."],
+  ["Do I need a wallet to try it?", "No. The simulator uses a fictional ledger and seeded demo members. The separate test network console requires a compatible Stellar wallet and uses test assets."],
+  ["Can I trade real money?", "No. SealQuote is a test-network demonstration and has not been audited for production funds. The simulator reference price is a fixture, not a live market feed."],
+];
 export default function Home() {
-  return (
-    <>
-      <a className="skip-link" href="#main">Skip to content</a>
-      <header className="border-b border-[var(--border)]">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-x-5 px-5 py-3 sm:px-8">
-          <Link href="/" className="flex min-h-11 items-center text-lg font-semibold">SealQuote</Link>
-          <nav aria-label="Primary" className="flex items-center gap-4 text-sm sm:gap-6">
-            <a href="#workflow" className="flex min-h-11 items-center text-[var(--muted)] hover:text-[var(--ink)]">How it works</a>
-            <Link href="/developers" className="flex min-h-11 items-center text-[var(--muted)] hover:text-[var(--ink)]">Developers</Link>
-          </nav>
-        </div>
-      </header>
-      <main id="main" className="mx-auto max-w-[1280px] px-5 sm:px-8">
-        <section className="mx-auto grid max-w-[1040px] justify-items-center gap-10 pb-10 pt-14 sm:pb-16 sm:pt-24">
-          <div className="mx-auto max-w-[720px] text-center">
-            <p className="mb-4 text-sm font-semibold text-[var(--warning)]">Fixed-size asset exchange on Stellar</p>
-            <h1 className="mx-auto max-w-[16ch] text-[clamp(2.5rem,7vw,4rem)] font-bold leading-[1.05] tracking-[-0.035em]">Sealed bids for treasury FX</h1>
-            <p className="mx-auto mt-5 max-w-[54ch] text-base leading-7 sm:text-lg text-[var(--muted)]">
-              Request competing quotes, compare what your desk would receive after fees, and settle both legs together.
-            </p>
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <Link href="/terminal" className="inline-flex min-h-11 items-center rounded-md bg-[var(--accent)] px-4 font-semibold text-[var(--accent-ink)]">Open simulator</Link>
-              <Link href="/testnet" className="inline-flex min-h-11 items-center rounded-md border border-[var(--border)] px-4 font-semibold text-[var(--ink)] hover:bg-[var(--surface-2)]">Testnet console <span aria-hidden="true" className="ml-2">→</span></Link>
-            </div>
+  return <div className="sq-site">
+    <a className="skip-link" href="#main">Skip to content</a>
+    <header className="sq-public-header">
+      <Link href="/" className="sq-wordmark"><SealMark />SealQuote<span className="sq-wordmark-period">.</span></Link>
+      <nav aria-label="Primary"><a href="#product">Product</a><a href="#workflow">How it works</a><a href="#evidence">Proof</a><a href="#faq">FAQ</a></nav>
+      <Link href="/terminal" className="sq-header-cta">Open desk <span aria-hidden="true">→</span></Link>
+    </header>
+    <main id="main">
+      <section className="sq-hero">
+        <div className="sq-hero-inner">
+          <div className="sq-hero-copy">
+            <div className="sq-kicker"><i aria-hidden="true"/> PRIVATE BIDS. OPEN RULES.</div>
+            <h1>Make the<br className="sq-br"/> market<br className="sq-br"/> <em>compete.</em></h1>
+            <p>Invite dealers to price your treasury FX trade. Keep their offers sealed until the deadline, compare the bids and settle both sides together.</p>
+            <div className="sq-actions"><Link href="/terminal" className="sq-primary">Try the trading desk <span aria-hidden="true">→</span></Link><Link href="/testnet" className="sq-secondary">Explore the contract <span aria-hidden="true">→</span></Link></div>
+            <div className="sq-demo-note"><span aria-hidden="true">●</span> No wallet needed for the simulator.</div>
           </div>
-        </section>
-        <section aria-labelledby="example-title" className="mx-auto max-w-[1040px] pb-12 sm:pb-20">
           <AuctionPreview />
-        </section>
-        <section id="workflow" aria-labelledby="workflow-title" className="border-t border-[var(--border)] py-10 sm:py-12">
-          <h2 id="workflow-title" className="mb-6 text-[clamp(1.75rem,4vw,2.5rem)] font-bold tracking-[-0.025em]">From request to settlement</h2>
-          <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {stages.map(({ title, detail }) => (
-              <li key={title} className="paper-panel rounded-2xl border border-[var(--border)] p-5">
-                <h3 className="mb-2 font-semibold">{title}</h3>
-                <p className="text-sm leading-6 text-[var(--muted)]">{detail}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      </main>
-    </>
-  );
+        </div>
+        <div className="sq-hero-foot"><span>01 / PRICE DISCOVERY</span><span>02 / COMMIT–REVEAL</span><span>03 / ATOMIC SETTLEMENT</span></div>
+      </section>
+      <section id="product" className="sq-content sq-principles">
+        <div className="sq-section-label"><span>01</span> THE PRINCIPLE</div>
+        <div className="sq-section-heading"><h2>Price the trade.<br/><em>Not the other bids.</em></h2><p>Competitive execution works when everyone bids on the same terms. SealQuote removes the opportunity to copy a competing offer before the reveal period.</p></div>
+        <div className="sq-principle-grid">{principles.map(p => <article key={p.n}><span className="sq-serial">{p.n}/</span><h3>{p.title}</h3><p>{p.text}</p></article>)}</div>
+      </section>
+      <section id="workflow" className="sq-workflow">
+        <div className="sq-content">
+          <div className="sq-section-label"><span>02</span> THE PROTOCOL</div>
+          <div className="sq-section-heading"><h2>From request<br/> to receipt.</h2><p>Four distinct phases, with the auction and settlement rules enforced by the Stellar program.</p></div>
+          <ol className="sq-stage-list">{stages.map(({title,detail},i)=><li key={title}><span className="sq-stage-number">0{i+1}</span><h3>{title}</h3><p>{detail}</p><span aria-hidden="true">→</span></li>)}</ol>
+          <Link href="/rfqs/new" className="sq-primary">Create a demo request <span aria-hidden="true">→</span></Link>
+        </div>
+      </section>
+      <section className="sq-content sq-desk">
+        <div className="sq-section-label"><span>03</span> THE WORKSPACE</div>
+        <div className="sq-section-heading"><h2>One desk.<br/><em>Different roles.</em></h2><p>Trading, making markets and managing risk are separate responsibilities. Try each role from the demo member switcher.</p></div>
+        <div className="sq-roles">
+          {[
+            ["Treasury", "Create an RFQ, watch its phases, review revealed quotes and settle when the conditions are met.", "/terminal", "Trading terminal"],
+            ["Dealer", "Commit a price, keep the opening secret safe, reveal on time and monitor collateral.", "/maker", "Maker desk"],
+            ["Risk & operations", "Review exposure and reference-price controls, collateral, analytics and technical evidence.", "/risk", "Risk workspace"],
+          ].map(([role,description,href,action])=><article key={role}><span className="sq-role-index">—</span><h3>{role}</h3><p>{description}</p><Link href={href}>{action} <span aria-hidden="true">→</span></Link></article>)}
+        </div>
+      </section>
+      <section id="evidence" className="sq-evidence">
+        <div className="sq-content sq-evidence-grid">
+          <div><div className="sq-section-label"><span>04</span> THE EVIDENCE</div><h2>Not just a promise.<br/><em>A confirmed transaction.</em></h2><p>The documented Stellar test network run includes deployment, a three-dealer auction, atomic settlement and refunds. The linked record is test-network evidence, not a production trading claim.</p><Link href="/developers" className="sq-secondary">Read developer evidence <span aria-hidden="true">→</span></Link></div>
+          <div className="sq-receipt"><SealMark /><span className="sq-overline">VERIFIED TEST-NETWORK RUN</span><p className="sq-receipt-big">20<span>confirmed transactions</span></p><dl><div><dt>Final state</dt><dd>Settled</dd></div><div><dt>Settlement ledger</dt><dd>6,455,391</dd></div><div><dt>Remaining program balance</dt><dd>0</dd></div></dl><a href="https://stellar.expert/explorer/testnet/tx/e831c914b694c4b49fd836fc398edfdfe004479dd6d3d7f66efa6f8fe5d15ca5" target="_blank" rel="noreferrer">View settlement transaction →</a></div>
+        </div>
+      </section>
+      <section className="sq-content sq-faq" id="faq"><div className="sq-section-label"><span>05</span> GOOD TO KNOW</div><div className="sq-section-heading"><h2>Before you bid.</h2><p>The details that matter when exploring sealed-bid exchange.</p></div><div>{questions.map(([q,a])=><details key={q}><summary>{q}<span aria-hidden="true">+</span></summary><p>{a}</p></details>)}</div></section>
+      <section className="sq-last"><div className="sq-content"><p className="sq-overline">OPEN YOUR FIRST RFQ</p><h2>Let the bids<br/><em>do the talking.</em></h2><Link className="sq-primary" href="/terminal">Explore SealQuote <span aria-hidden="true">→</span></Link><p className="sq-last-note">A demonstration on Stellar. No real funds required.</p></div><SealMark className="sq-last-mark"/></section>
+    </main>
+    <footer className="sq-footer"><div className="sq-footer-top"><div><Link href="/" className="sq-wordmark"><SealMark/>SealQuote.</Link><p>Sealed-bid price discovery and atomic settlement for treasury exchange.</p></div><nav aria-label="Footer product"><span>PRODUCT</span><a href="#product">The principle</a><a href="#workflow">The protocol</a><Link href="/terminal">Trading desk</Link></nav><nav aria-label="Footer resources"><span>EXPLORE</span><Link href="/developers">Developers</Link><Link href="/testnet">Test network console</Link><a href="https://github.com/dcablorh/quote">Source code →</a></nav></div><div className="sq-footer-bottom"><span>SealQuote · 2026</span><span>Test network demonstration · not audited for real funds</span><a href="#main">Back to top ↑</a></div></footer>
+  </div>
 }

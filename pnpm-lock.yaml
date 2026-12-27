@@ -17,6 +17,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/manrope':
+        specifier: 6.0.0
+        version: 6.0.0
+      '@fontsource-variable/newsreader':
+        specifier: 6.0.0
+        version: 6.0.0
       '@sealquote/domain':
         specifier: workspace:*
         version: link:../../packages/domain
@@ -167,6 +173,12 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/manrope@6.0.0':
+    resolution: {integrity: sha512-O4giCPekPifcPoOHtKctNVySRelMBhV90JWQr5hWvU/nwRndJ2vl18owMAxeGh4mn2FY2L4+nEyBKLt2wxm9nQ==}
+
+  '@fontsource-variable/newsreader@6.0.0':
+    resolution: {integrity: sha512-53a46pzbL3PY1V5Rnt/XktWfhitOuTCPwz/4nK8LOdGt5F+D1ttG3a9mA77YkqdTWnjiG6sYWvDFhYzJQTkVYw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -1229,6 +1241,10 @@ snapshots:
   '@exodus/bytes@1.16.0(@noble/hashes@2.5.1)':
     optionalDependencies:
       '@noble/hashes': 2.5.1
+
+  '@fontsource-variable/manrope@6.0.0': {}
+
+  '@fontsource-variable/newsreader@6.0.0': {}
 
   '@img/colour@1.1.0':
     optional: true

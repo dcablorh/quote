@@ -1,3 +1,5 @@
+> Historical baseline. See the current [SealQuote design system](../DESIGN.md) for the new editorial identity and workspace tokens.
+
 # How the screens look and feel
 
 SealQuote looks like a calm trading desk, not a marketing page.

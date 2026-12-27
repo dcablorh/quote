@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "@fontsource-variable/manrope";
+import "@fontsource-variable/newsreader";
+import "@fontsource-variable/newsreader/wght-italic.css";
 import { AppShell } from "@/components/AppShell";
 import { loadState, ledgerNow } from "@/server/store";
 import { pageActor } from "@/server/http";

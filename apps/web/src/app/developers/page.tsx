@@ -44,7 +44,7 @@ const PROTOCOL = [
   {
     cap: "Soroban contract",
     status: "deployed & verified on Testnet",
-    detail: "Compiled to 67.9 KB WASM (7/7 Rust unit tests passing) and deployed to Stellar Testnet with 10 confirmed transactions across commit, reveal, altered-reveal slashing, finalize, atomic settle, expire, and refund.",
+    detail: `Latest program: ${TESTNET_DEPLOYMENT.wasmSizeBytes.toLocaleString("en-US")} bytes WASM; ${TESTNET_DEPLOYMENT.verifiedTransactions.length} recorded Testnet transactions covering deployment, commitments, reveals, finalization, atomic settlement and refunds. See the evidence table below.`,
     tone: "positive" as const,
   },
   {
@@ -75,14 +75,14 @@ export default async function DevelopersPage() {
   const webhooks = state.webhooks.filter((w) => w.orgId === actor.orgId);
 
   return (
-    <div className="space-y-4">
+    <div className="sq-developer-page min-w-0 space-y-4">
       <div>
         <h1 className="text-[32px] font-semibold leading-10 tracking-tight">Developers</h1>
         <p className="text-sm text-[var(--muted)]">API surface, ledger events and Stellar 2026 protocol feature status.</p>
       </div>
 
       <Card title="Environment">
-        <div className="grid gap-2 text-sm sm:grid-cols-2">
+        <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
           <p>
             <span className="text-[var(--muted)]">Network:</span> <span className="mono">{info.network}</span>{" "}
             {info.isLocalSim ? <Badge tone="warning">simulated ledger</Badge> : <Badge tone="accent">testnet</Badge>}
@@ -108,7 +108,7 @@ export default async function DevelopersPage() {
       </Card>
 
       <Card title="Latest Stellar Testnet Program">
-        <div className="grid gap-2 text-sm sm:grid-cols-2">
+        <div className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
           <p>
             <span className="text-[var(--muted)]">Contract ID:</span>{" "}
             <a
@@ -133,7 +133,7 @@ export default async function DevelopersPage() {
             <span className="mono">XLM {TESTNET_DEPLOYMENT.tokens.sellXlm}</span><br /><span className="mono">SQDEMO {TESTNET_DEPLOYMENT.tokens.buySqdemo}</span>
           </p>
         </div>
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Recorded transactions, horizontally scrollable">
           <table className="w-full min-w-[680px] border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[var(--muted)]">
@@ -165,7 +165,7 @@ export default async function DevelopersPage() {
       </Card>
 
       <Card title="HTTP API">
-        <div className="overflow-x-auto">
+        <div className="max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="API endpoint table, horizontally scrollable">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <caption className="sr-only">API endpoints</caption>
             <thead>
