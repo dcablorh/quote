@@ -15,3 +15,10 @@ contracts/sealquote/target/
 contracts/*/target/
 contracts/*/test_snapshots/
 .vercel
+
+# Local agent workflows and artifacts
+/.agents/
+/.agent/
+/.freepi/
+/doitwell/
+/docs/doitwell/
