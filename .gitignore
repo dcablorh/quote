@@ -12,3 +12,10 @@ test-results/
 contracts/target/
 .DS_Store
 contracts/sealquote/target/
+
+# Local agent workflows and artifacts
+/.agents/
+/.agent/
+/.freepi/
+/doitwell/
+/docs/doitwell/
