@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { getNetworkDetails, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { getAddress, getNetworkDetails, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Button, Card, Input, Select } from "@sealquote/ui";
 import { rfqNumber } from "@/lib/testnet-input";
 import {
-  boundedWalletRequest, connectTestnetWallet, verifyTestnetWalletNetwork, WALLET_APPROVAL_MS,
+  boundedWalletRequest, checkWalletTransactionExpiry, connectTestnetWallet, verifyTestnetWalletIdentity,
+  WALLET_ACCOUNT_CHANGED, WALLET_APPROVAL_MS,
 } from "@/lib/testnet-wallet-connection";
 import {
   CIRCLE_STELLAR_TESTNET_USDC, CIRCLE_STELLAR_TESTNET_USDC_ISSUER, STELLAR_TESTNET_XLM, validateStandardTestnetAssets, testnetAssetName,
@@ -80,6 +81,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
   const [busy, setBusy] = useState(false);
   const [hash, setHash] = useState("");
   const [pending, setPending] = useState(false);
+  const running = useRef(false);
   const saltInput = useRef<HTMLInputElement>(null);
   const quoteInput = useRef<HTMLInputElement>(null);
   const pendingKey = `sealquote:testnet:pending:${contractId}`;
@@ -93,12 +95,14 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
   }, [pendingKey]);
 
   async function run(work: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError("");
     setStatus("");
     try { await work(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "The wallet action failed."); }
-    finally { setBusy(false); }
+    finally { running.current = false; setBusy(false); }
   }
 
   async function connect() {
@@ -117,8 +121,13 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
     }
   }
 
-  async function verifyNetwork() {
-    await verifyTestnetWalletNetwork(getNetworkDetails, TESTNET_PASSPHRASE);
+  async function verifyWallet() {
+    try {
+      await verifyTestnetWalletIdentity({ getAddress, getNetworkDetails }, wallet, TESTNET_PASSPHRASE);
+    } catch (reason) {
+      if (reason instanceof Error && reason.message === WALLET_ACCOUNT_CHANGED) setWallet("");
+      throw reason;
+    }
   }
 
   function receipt(result: NonNullable<Awaited<ReturnType<typeof checkTestnetCall>>>) {
@@ -155,7 +164,8 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     void run(async () => {
-      await verifyNetwork();
+      if (pending || localStorage.getItem(pendingKey)) throw new Error("An earlier transaction still needs checking. Use Check transaction before starting another one.");
+      await verifyWallet();
       const id = rfqNumber(number);
       const read = (key: string) => String(data.get(key) ?? "").trim();
       const u = (key: string, kind: "u32" | "u64", allowZero = false) =>
@@ -225,6 +235,8 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
         setStatus("Signing cancelled.");
         return;
       }
+      await verifyWallet();
+      checkWalletTransactionExpiry(prepared.timeBounds?.maxTime);
       setStatus("Approve the transaction in Freighter / Varial.");
       const signed = await boundedWalletRequest(
         () => signTransaction(prepared.toXDR(), { address: wallet, networkPassphrase: TESTNET_PASSPHRASE }),
@@ -232,12 +244,22 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
         "Wallet signing timed out. SealQuote did not submit the transaction. Close any old wallet prompt and review again.",
       );
       if (signed.error || signed.signerAddress !== wallet) throw new Error("Freighter did not sign with the connected wallet.");
+      await verifyWallet();
+      checkWalletTransactionExpiry(prepared.timeBounds?.maxTime);
       setStatus("Waiting for ledger confirmation…");
-      receipt(await submitTestnetCall(prepared, signed.signedTxXdr, (nextHash) => {
-        setHash(nextHash);
-        setPending(true);
-        localStorage.setItem(pendingKey, nextHash);
-      }));
+      let attempted = false;
+      try {
+        receipt(await submitTestnetCall(prepared, signed.signedTxXdr, (nextHash) => {
+          attempted = true;
+          setHash(nextHash);
+          setPending(true);
+          localStorage.setItem(pendingKey, nextHash);
+        }));
+      } catch (reason) {
+        if (!attempted || (reason instanceof Error && reason.message === "The ledger recorded a failed transaction.")) throw reason;
+        setStatus("");
+        throw new Error("The result of this transaction is not known yet. It may have been sent to Stellar. Use Check transaction to see the result before starting another one.");
+      }
     });
   }
 

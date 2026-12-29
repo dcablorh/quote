@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  boundedWalletRequest, connectTestnetWallet, verifyTestnetWalletNetwork,
+  boundedWalletRequest, checkWalletTransactionExpiry, connectTestnetWallet, verifyTestnetWalletIdentity, verifyTestnetWalletNetwork,
+  WALLET_ACCOUNT_CHANGED,
   WALLET_APPROVAL_MS, WALLET_DETECTION_MS, WALLET_NETWORK_MS,
 } from "../testnet-wallet-connection";
 
@@ -80,5 +81,35 @@ describe("bounded Testnet wallet connection", () => {
     await Promise.resolve();
     expect(submit).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("wallet checks before sending a Testnet transaction", () => {
+  it("accepts the same account on Testnet", async () => {
+    const api={...makeApi(),getAddress:vi.fn(async()=>({address:"QA-maker"}))};
+    await expect(verifyTestnetWalletIdentity(api,"QA-maker",passphrase)).resolves.toBeUndefined();
+  });
+  it("stops when the active account changed", async () => {
+    const api={...makeApi(),getAddress:vi.fn(async()=>({address:"QA-other"}))};
+    await expect(verifyTestnetWalletIdentity(api,"QA-maker",passphrase)).rejects.toThrow(WALLET_ACCOUNT_CHANGED);
+  });
+  it("stops when the active network changed", async () => {
+    const api={...makeApi(),getAddress:vi.fn(async()=>({address:"QA-maker"}))};
+    api.getNetworkDetails.mockResolvedValue({networkPassphrase:"Public Global Stellar Network ; September 2015"});
+    await expect(verifyTestnetWalletIdentity(api,"QA-maker",passphrase)).rejects.toThrow("Switch Freighter");
+  });
+  it("stops when the account check never answers", async () => {
+    vi.useFakeTimers();
+    const api={...makeApi(),getAddress:vi.fn(()=>never<{address:string}>())};
+    const result=expect(verifyTestnetWalletIdentity(api,"QA-maker",passphrase)).rejects.toThrow("This transaction was not sent");
+    await vi.advanceTimersByTimeAsync(WALLET_NETWORK_MS);
+    await result;
+  });
+  it("stops an expired transaction before sending", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(100_000));
+    expect(()=>checkWalletTransactionExpiry("101")).not.toThrow();
+    expect(()=>checkWalletTransactionExpiry("100")).toThrow("expired and was not sent");
+    expect(()=>checkWalletTransactionExpiry("99")).toThrow("expired and was not sent");
   });
 });

@@ -60,7 +60,7 @@ export async function prepareTestnetCall(
   const account = await rpcServer.getAccount(source);
   const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
     .addOperation(new Contract(contractId).call(method, ...args))
-    .setTimeout(90)
+    .setTimeout(180)
     .build();
   const simulation = await rpcServer.simulateTransaction(tx);
   if (!rpc.Api.isSimulationSuccess(simulation)) {

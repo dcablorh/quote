@@ -58,3 +58,23 @@ export async function connectTestnetWallet(
   await verifyTestnetWalletNetwork(api.getNetworkDetails, expectedPassphrase);
   return result.address;
 }
+
+export const WALLET_ACCOUNT_CHANGED = "Your wallet account has changed or could not be read. This transaction was not sent. Connect your wallet again, then review the transaction.";
+
+export async function verifyTestnetWalletIdentity(
+  api: { getAddress: () => Promise<{ address: string; error?: unknown }>; getNetworkDetails: WalletApi["getNetworkDetails"] },
+  address: string, expectedPassphrase: string,
+) {
+  const current = await boundedWalletRequest(
+    api.getAddress, WALLET_NETWORK_MS,
+    "Your wallet did not say which account is active. This transaction was not sent. Unlock your wallet and try again.",
+  );
+  if (current.error || current.address !== address) throw new Error(WALLET_ACCOUNT_CHANGED);
+  await verifyTestnetWalletNetwork(api.getNetworkDetails, expectedPassphrase);
+}
+
+export function checkWalletTransactionExpiry(maxTime: string | undefined) {
+  if (maxTime && BigInt(maxTime) > 0n && BigInt(Math.floor(Date.now() / 1000)) >= BigInt(maxTime)) {
+    throw new Error("This transaction has expired and was not sent. Review the transaction again to create a new one.");
+  }
+}
