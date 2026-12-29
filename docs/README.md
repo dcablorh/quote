@@ -18,6 +18,7 @@ plain words so you can find what you need.
 | Read this | Why |
 | --- | --- |
 | [`CIRCLE_TESTNET_ASSET.md`](CIRCLE_TESTNET_ASSET.md) | The separate test on Stellar using Circle's practice USDC. |
+| [`QA_NEW_ACCOUNTS.md`](QA_NEW_ACCOUNTS.md) | How to test with extra pretend businesses and dealers on your own computer. |
 | [`BUILD_STATUS.md`](BUILD_STATUS.md) | A checklist of each requirement, whether it is built and tested, and what is still missing. |
 | [`STELLAR_PREVIOUS_DEPLOYMENT.md`](STELLAR_PREVIOUS_DEPLOYMENT.md) | Earlier two-dealer test network run, kept for reference. |
 | [`COMPATIBILITY.md`](COMPATIBILITY.md) | Which library and protocol versions were checked, and what was learned about each. |

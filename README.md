@@ -81,7 +81,9 @@ On 29 December 2026, three separate scenarios were checked on the deployed Stell
 
 All 4 practice USDC used in this run could still be accounted for across the three wallets, and neither request still held the business's money. A script sent these transactions; they were not approved through a wallet in a browser. The earlier run above used a different test token, which was not Circle's USDC.
 
-Only the form on the test-network page limits new requests to these two tokens. The program on Stellar itself did not change and still allows other tokens if someone calls it another way. Older trades keep the money they originally used. See [the full record](docs/CIRCLE_TESTNET_ASSET.md).
+Another separate script later [traded 0.50 practice USDC for 0.51 XLM](https://stellar.expert/explorer/testnet/tx/83a486994e2accb8c5e081d693a50a90e9dab4e4a17e835a4fb9ab5cdeec10bc) on Stellar's practice network.
+
+Only the form on the test-network page and this app's connection code limit new requests to these two tokens. The program on Stellar itself did not change and still allows other tokens if someone calls it another way. Older trades keep the money they originally used. See [the full record](docs/CIRCLE_TESTNET_ASSET.md).
 
 ## What is in each folder
 
@@ -98,9 +100,9 @@ Only the form on the test-network page limits new requests to these two tokens. 
 ```bash
 pnpm install
 pnpm --filter @sealquote/domain test     # 31 tests
-pnpm --filter @sealquote/stellar test    # 24 tests
+pnpm --filter @sealquote/stellar test    # 28 tests
 pnpm --filter @sealquote/worker test     # 4 tests
-pnpm --filter @sealquote/web test        # 61 tests with a shared test database
+pnpm --filter @sealquote/web test        # 62 tests with a shared test database
 pnpm --filter @sealquote/web build
 SEALQUOTE_DATA_DIR=/tmp/sealquote-test-data pnpm --filter @sealquote/web start   # leave running on port 3100
 pnpm --filter @sealquote/e2e test        # 14 tests against the running website
@@ -110,6 +112,8 @@ node scripts/lint.mjs
 When the Circle USDC and dealer receipt update was first made, 80 automated tests passed: 42 for the website, 24 for the Stellar connection and 14 for the website's connection point for other programs. The shared database tests were not run that time.
 
 The shared database tests run only when `SEALQUOTE_TEST_DATABASE_URL` points to a separate test database. Those tests delete the saved data in that database.
+
+There is also an optional test with extra pretend accounts, described in [docs/QA_NEW_ACCOUNTS.md](docs/QA_NEW_ACCOUNTS.md). It runs only on a separate copy of the website on your own computer.
 
 The last group of tests resets the demo data on the website it runs against. Run it only against a separate local copy, never the shared website.
 
@@ -132,7 +136,7 @@ Each organisation has a limit on how much of each kind of money it can have lock
 - **Where the demo data is saved.** On your own computer, if `DATABASE_URL` is not set, the app saves the demo in a simple file (`.data/store.json`), so it still runs with one command. The hosted website has `DATABASE_URL` set and saves the demo in one shared Postgres database instead. Every copy of the hosted website reads and writes that same database, so a request made by one copy shows up for the others. Each change locks the saved demo while it is being made, so two dealers sending offers at the same moment cannot lose an offer, and a trade cannot be settled twice. The first time the website starts, it fills the database with the demo people and balances only if the database is empty; starting again never wipes what is already there. If the database cannot be reached, the website shows an error instead of quietly using an empty demo. The tables in `apps/web/db/migrations/0001_init.sql` are a separate, more detailed design that the app does not use.
 - **Demo sign-ins have no password.** Anyone can choose any demo person, including the admin. The website checks which actions each chosen person is allowed to do and hides menu items that person can't use, but it does not check who the visitor really is. If someone opens a page their chosen role can't use, the website explains this and offers a way back.
 - **Pausing is partly automatic.** If the reference price is missing or too old, or the winning offer is too far from that price, the app refuses to complete the trade and counts it as paused on the **Risk** screen. There is no button for an admin to stop all trading by hand. The **Risk** screen shows the business's locked selling money separately from each dealer's deposits; only the selling money counts toward the business's limit. Rules that require a second person's approval above a certain amount are not built.
-- **The two versions check the lowest acceptable offer differently.** In the website demo, an offer can win if it meets the business's minimum before the fee is taken off. On the Stellar test network, the offer must still meet that minimum after the fee. In both versions, the fee is taken from the winning offer.
+- **The two versions check the lowest acceptable offer differently.** In the website demo, an offer can win if it meets the business's minimum before the fee is taken off. On the Stellar test network, the offer must still meet that minimum after the fee. In both versions, any trading fee is taken from the winning offer. New requests on the **/testnet** page must have a trading fee of zero, because the program on Stellar would keep any such fee and has no way to pay it out. Stellar's own transaction fee still applies. Older test-network requests keep their original fee. The pretend-money website demo can still charge a trading fee.
 - **Offers stop being hidden when they are shown.** The app does not promise permanent privacy. The person running the website controls its saved data, so visitors have to trust that person to run it correctly.
 - **The browser saves some information without locking it.** Before sending a hidden offer, the browser saves that dealer's offer and secret code, unprotected. If the website's answer gets lost, the dealer can send the same saved offer again. The app does not send an offer if the private backup cannot be safely saved, blocks empty or invalid amounts, and rejects a pending offer if the active dealer has changed. The website does not receive the offer or its secret code until the dealer shows it, and the server lets each demo dealer send or show only their own offers. Because demo sign-ins have no password, anyone who chooses that dealer acts as that dealer. People using the same browser share its saved information, even when they switch demo people. You can download a backup copy. An unfinished request form is saved in the current browser tab, separately for each demo person, until you send it or discard it.
 - **Not built yet:** approvals by another person on your behalf, approvals designed to resist future quantum computers, recording times to fractions of a second, automatic keeping of stored data, sending signed messages to other apps, and automated tests that click through the website.
