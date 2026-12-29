@@ -1,4 +1,5 @@
 import { routeState } from "@/server/request-state";
+import { DomainError } from "@sealquote/domain";
 import { currentActor, fail, ok, readJson, withState } from "@/server/http";
 import {
   cancelRfq,
@@ -18,6 +19,10 @@ async function handlePost(req: Request, ctx: { params: Promise<{ id: string; act
     const { id, action } = await ctx.params;
     const state = withState();
     const actor = requireActor(await currentActor());
+    const expectedAccount = req.headers.get("x-sealquote-account");
+    if ((action === "commit" || action === "reveal") && expectedAccount !== null && expectedAccount !== actor.accountId) {
+      throw new DomainError("FORBIDDEN", "The active maker changed. Reopen this request as the intended maker; no quote was sent.", 403);
+    }
     const body = await readJson(req);
     switch (action) {
       case "commit":

@@ -4,7 +4,7 @@ import { Badge, Card, Notice } from "@sealquote/ui";
 import { WebhookForm } from "@/components/WebhookForm";
 import { shortHash, utc } from "@/lib/format";
 import { can } from "@sealquote/domain";
-import { TESTNET_DEPLOYMENT } from "@sealquote/stellar";
+import { CIRCLE_STELLAR_TESTNET_USDC, CIRCLE_STELLAR_TESTNET_USDC_ISSUER, TESTNET_DEPLOYMENT } from "@sealquote/stellar";
 import { pageActor } from "@/server/http";
 import { getEvents, getNetworkInfo, requireActor } from "@/server/service";
 import { loadViewState } from "@/server/store";
@@ -129,7 +129,7 @@ async function DevelopersPage() {
           </p>
           <p>
             <span className="text-[var(--muted)]">SAC Tokens:</span>{" "}
-            <span className="mono">XLM {TESTNET_DEPLOYMENT.tokens.sellXlm}</span><br /><span className="mono">SQDEMO {TESTNET_DEPLOYMENT.tokens.buySqdemo}</span>
+            <span className="mono">XLM {TESTNET_DEPLOYMENT.tokens.sellXlm}</span><br /><span className="mono">Circle Testnet USDC (new auctions): {CIRCLE_STELLAR_TESTNET_USDC}</span><br /><span className="mono">Circle issuer: {CIRCLE_STELLAR_TESTNET_USDC_ISSUER}</span><br /><span className="mono">Historical SQDEMO (not USDC): {TESTNET_DEPLOYMENT.tokens.buySqdemo}</span>
           </p>
         </div>
         <div className="mt-3 max-w-full overflow-x-auto" tabIndex={0} role="region" aria-label="Recorded transactions, horizontally scrollable">

@@ -5,6 +5,7 @@ import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/frei
 import { Button, Card, Input, Select } from "@sealquote/ui";
 import { rfqNumber } from "@/lib/testnet-input";
 import {
+  CIRCLE_STELLAR_TESTNET_USDC, CIRCLE_STELLAR_TESTNET_USDC_ISSUER, STELLAR_TESTNET_XLM, validateStandardTestnetAssets, testnetAssetName,
   TESTNET_PASSPHRASE, checkTestnetCall, prepareTestnetCall, readTestnetRfq,
   submitTestnetCall, testnetAddress, testnetAmount, testnetCommitment, testnetLedgerTime, testnetMakers, testnetUint,
 } from "@sealquote/stellar";
@@ -27,7 +28,7 @@ const OPEN_GROUPS = [
   {
     title: "Trade terms",
     fields: [
-      ["sellToken", "Sell token contract"], ["buyToken", "Buy token contract"],
+      ["sellToken", "Sell token contract", STELLAR_TESTNET_XLM], ["buyToken", "Buy token contract", CIRCLE_STELLAR_TESTNET_USDC],
       ["sellAmount", "Exact sell units", "1000"], ["minimum", "Minimum net receive units", "100"],
     ],
   },
@@ -42,7 +43,7 @@ const OPEN_GROUPS = [
     title: "Makers and collateral",
     fields: [
       ["makers", "Maker addresses, separated by commas"],
-      ["collateral", "Maker collateral units", "100"], ["collateralToken", "Collateral token contract"],
+      ["collateral", "Maker collateral units", "100"], ["collateralToken", "Collateral token contract", CIRCLE_STELLAR_TESTNET_USDC],
       ["fee", "Execution fee (bps)", "0"], ["nonReveal", "Non-reveal penalty (bps)", "1000"], ["default", "Default penalty (bps)", "1000"],
     ],
   },
@@ -156,6 +157,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
       let transfer = "";
       switch (action) {
         case "open_rfq":
+          validateStandardTestnetAssets(read("sellToken"), read("buyToken"), read("collateralToken"));
           args.push(testnetAddress(wallet), address("sellToken"), address("buyToken"), amount("sellAmount"), amount("minimum"),
             amount("collateral"), address("collateralToken"), u("commitSeconds", "u64"), u("revealSeconds", "u64"),
             u("graceSeconds", "u64"), u("fee", "u32", true), u("nonReveal", "u32", true), u("default", "u32", true),
@@ -240,6 +242,8 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
             {action === "open_rfq" && OPEN_GROUPS.map(({ title, fields }) => (
               <fieldset key={title} className="min-w-0 rounded-xl border border-[var(--border)] p-4 sm:col-span-2 sm:p-5">
                 <legend className="px-2 font-semibold">{title}</legend>
+                {title === "Trade terms" && <p className="mb-3 text-sm text-[var(--muted)]">New requests standardize on XLM and official Circle Testnet USDC. Reverse the two contract IDs for the opposite direction. Amounts are integer base units (7 decimals). Historical requests keep their originally recorded assets.</p>}
+                {title === "Makers and collateral" && <p className="mb-3 text-sm text-[var(--muted)]">Official Circle Testnet USDC collateral. Each wallet holding USDC needs its issuer trustline: <span className="break-all mono">{CIRCLE_STELLAR_TESTNET_USDC_ISSUER}</span>.</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   {fields.map(([name, label, value]) => (
                     <label key={name} className="grid min-w-0 gap-2">{label}<Input name={name} defaultValue={value} required /></label>
@@ -275,6 +279,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
 
           })}>Read RFQ</Button>
           {rfq && <dl className="grid gap-2 text-sm">
+            {([["Sell asset", rfq.sell_token], ["Buy asset", rfq.buy_token], ["Collateral asset", rfq.collateral_token]] as const).map(([label, address]) => <div key={label}><dt className="text-[var(--muted)]">{label} · {testnetAssetName(address)}</dt><dd className="break-all mono">{address}</dd></div>)}
             <div>Stored status · {["Open", "Finalized", "Settled", "Expired", "Defaulted", "Closed"][rfq.status] ?? rfq.status}</div>
             <div>Minimum receive · {String(rfq.min_receive)} base units</div>
             {([["Commit closes", rfq.commit_end], ["Reveal closes", rfq.reveal_end], ["Grace ends", rfq.grace_end]] as const).map(([label, timestamp]) =>

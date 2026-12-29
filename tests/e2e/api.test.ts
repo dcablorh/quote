@@ -161,6 +161,14 @@ describe("SealQuote API end-to-end (local-sim)", () => {
     expect(bad.status).toBe(422);
   });
 
+  it("rejects a reviewed commitment after switching to a different maker account", async () => {
+    const commitment = commitmentFor(rfq, "acct_northwind", quotes.alex, salts.alex);
+    const wrong = await hana.post(`/api/rfqs/${rfq.id}/commit`, { commitment, receiptRef: "stale-maker" }, {"x-sealquote-account":"acct_northwind"});
+    expect(wrong.status).toBe(403);
+    expect(wrong.body.error.message).toMatch(/active maker changed/);
+    expect((await trader.get(`/api/rfqs/${rfq.id}`)).body.commits).toHaveLength(0);
+  });
+
   it("commits sealed bids without leaking quotes and rejects duplicates", async () => {
     for (const [client, maker, salt] of [
       [alex, "acct_northwind", salts.alex],

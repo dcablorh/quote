@@ -3,23 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { computeCommitment, generateSaltHex, parseSalt } from "@sealquote/domain";
+import { computeCommitment, generateSaltHex, parseSalt, parseAmount } from "@sealquote/domain";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, StatusBadge } from "@sealquote/ui";
 import { assetLabel, countdown, formatUnits, shortHash, utc } from "@/lib/format";
 import type { RfqDetail } from "@/lib/types";
 
-interface LocalReceipt {
-  rfqId: string;
-  makerId: string;
-  salt: string;
-  receiveAmount: string;
-  commitment: string;
-  createdAt: number;
-}
+import { storageKey, submitWithReceipt, validMakerAmount, type LocalReceipt } from "@/lib/maker-receipt";
 
-function storageKey(rfqId: string, makerId: string) {
-  return `sq_commit_v1:${rfqId}:${makerId}`;
-}
 function saveBackup(receipt:LocalReceipt){
   const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
   const link=document.createElement("a");link.href=url;link.download=`sealquote-receipt-${receipt.rfqId}.json`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -82,7 +72,6 @@ export function MakerConsole({ rfqs, accountId, makerName, networkId, contractId
                 setBusy={setBusy}
                 setError={setError}
                 onReceipt={(receipt) => {
-                  window.localStorage.setItem(storageKey(rfq.id, accountId), JSON.stringify(receipt));
                   setReceipts((prev) => ({ ...prev, [rfq.id]: receipt }));
                 }}
                 onDone={() => router.refresh()}
@@ -160,19 +149,21 @@ function MakerRfqCard({
 
   const saltForReveal = receipt?.salt ?? saltInput;
   const amountForReveal = receipt?.receiveAmount ?? amount;
+  const amountForCommit = receipt?.receiveAmount ?? amount;
+  const validCommitAmount = useMemo(() => validMakerAmount(amountForCommit), [amountForCommit]);
 
   function downloadBackup() {if(receipt) saveBackup(receipt);}
 
   async function doCommit() {
     setLocalError(null);
     setError(null);
-    if (!/^\d+(\.\d{1,7})?$/.test(amount)) {
-      setLocalError("Enter a receive amount with up to 7 decimals.");
+    if (!validCommitAmount) {
+      setLocalError("Enter a positive receive amount with up to 7 decimals.");
       return;
     }
     try {
-      const salt = generateSaltHex();
-      const units = toUnits(amount);
+      const salt = receipt?.salt ?? generateSaltHex();
+      const units = parseAmount(amountForCommit);
       const commitment = computeCommitment({
         networkId: rfq.network,
         contractId: rfq.contractId,
@@ -185,15 +176,23 @@ function MakerRfqCard({
         salt: parseSalt(salt),
       });
       const commitmentStr = "0x" + commitment.toString(16).padStart(64, "0");
+      if (receipt && (receipt.rfqId !== rfq.id || receipt.makerId !== accountId || receipt.commitment !== commitmentStr)) {
+        throw new Error("The saved private receipt does not match this request. No commit was sent.");
+      }
+      const nextReceipt = receipt ?? { rfqId: rfq.id, makerId: accountId, salt, receiveAmount: amountForCommit, commitment: commitmentStr, createdAt: Math.floor(Date.now() / 1000) };
       setBusy(`commit-${rfq.id}`);
-      const res = await fetch(`/api/rfqs/${rfq.id}/commit`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ commitment: commitmentStr, receiptRef: `receipt:${rfq.id}:${accountId}` }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error?.message ?? "commit failed");
-      onReceipt({ rfqId: rfq.id, makerId: accountId, salt, receiveAmount: amount, commitment: commitmentStr, createdAt: Math.floor(Date.now() / 1000) });
+      const persistAndSubmit = () => submitWithReceipt(window.localStorage, nextReceipt, async () => {
+        const res = await fetch(`/api/rfqs/${rfq.id}/commit`, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-sealquote-account": accountId },
+          body: JSON.stringify({ commitment: commitmentStr, receiptRef: `receipt:${rfq.id}:${accountId}` }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message ?? "commit failed");
+      }, () => onReceipt(nextReceipt));
+      const receiptLock = storageKey(rfq.id, accountId);
+      if (navigator.locks) await navigator.locks.request(receiptLock, persistAndSubmit);
+      else await persistAndSubmit();
       onDone();
     } catch (e) {
       setLocalError(e instanceof Error ? e.message : "commit failed");
@@ -217,7 +216,7 @@ function MakerRfqCard({
     try {
       const res = await fetch(`/api/rfqs/${rfq.id}/reveal`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "x-sealquote-account": accountId },
         body: JSON.stringify({ receiveAmount: amountForReveal, salt: saltForReveal }),
       });
       const data = await res.json();
@@ -272,11 +271,12 @@ function MakerRfqCard({
       {rfq.actions.canCommit ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
           <Field label={`Receive amount (${assetLabel(rfq.buyAssetId)})`} hint="Total buy asset you will deliver for the fixed sell size." error={localError}>
-            <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 1002.5" />
+            <Input inputMode="decimal" value={amountForCommit} onChange={(e) => setAmount(e.target.value)} disabled={Boolean(receipt)} placeholder="e.g. 1002.5" />
           </Field>
-          <Button variant="primary" onClick={doCommit} loading={busy === `commit-${rfq.id}`} disabled={busy !== null}>
-            Generate salt & commit
+          <Button variant="primary" onClick={doCommit} loading={busy === `commit-${rfq.id}`} disabled={busy !== null || !validCommitAmount}>
+            {receipt ? "Retry saved commitment" : "Generate salt & commit"}
           </Button>
+          {receipt && <div className="flex flex-wrap items-center gap-2 sm:col-span-2"><Button variant="secondary" onClick={downloadBackup}>Download private backup</Button><span className="text-[13px] text-[var(--muted)]">Your quote and salt are saved before submission. If the result was uncertain, refresh or retry only this exact commitment.</span></div>}
         </div>
       ) : null}
 
