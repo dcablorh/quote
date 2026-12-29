@@ -158,7 +158,7 @@ function MakerRfqCard({
     setLocalError(null);
     setError(null);
     if (!validCommitAmount) {
-      setLocalError("Enter a positive receive amount with up to 7 decimals.");
+      setLocalError("Enter an amount greater than zero, with up to 7 decimal places and no commas.");
       return;
     }
     try {
@@ -274,7 +274,7 @@ function MakerRfqCard({
 
       {rfq.actions.canCommit ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <Field label={`Receive amount (${assetLabel(rfq.buyAssetId)})`} hint="Total buy asset you will deliver for the fixed sell size." error={localError}>
+          <Field label={`Receive amount (${assetLabel(rfq.buyAssetId)})`} hint={`Total ${assetLabel(rfq.buyAssetId)} you will give for ${formatUnits(rfq.sellAmount)} ${assetLabel(rfq.sellAssetId)}, before the fee. Minimum required by this request: ${formatUnits(rfq.minReceive)} ${assetLabel(rfq.buyAssetId)}. Up to 7 decimal places; no commas.`} error={localError}>
             <Input inputMode="decimal" value={amountForCommit} onChange={(e) => setAmount(e.target.value)} disabled={Boolean(receipt)} placeholder="e.g. 1002.5" />
           </Field>
           <Button variant="primary" onClick={doCommit} loading={busy === `commit-${rfq.id}`} disabled={busy !== null || !validCommitAmount}>

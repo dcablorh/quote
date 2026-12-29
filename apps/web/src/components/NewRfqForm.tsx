@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Field, Input, Notice, Select } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
-import { displayRisk, formatRiskAmount } from "@/lib/risk-format";
+import { displayRisk, formatRiskAmount, maxSellUnits } from "@/lib/risk-format";
 import { parseAmount, type RfqTicket } from "@sealquote/domain";
 import { initialRfqDraft, restoreRfqDraft, validateRfqDraft, type Draft, type AssetOption, type MakerOption } from "@/lib/rfq-draft";
 export type { AssetOption, MakerOption } from "@/lib/rfq-draft";
@@ -207,7 +207,7 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
         <div className="sq-ticket-sections">
           <Card title="01 · Pair and size" className="sq-ticket-card">
             <div className="sq-ticket-fields">
-              <Field label="Sell asset (locked by taker)" error={fieldErrors.sellAssetId}>
+              <Field label="Sell asset (locked by taker)" hint="The money you want to sell. The list shows how much you have available." error={fieldErrors.sellAssetId}>
                 <Select value={draft.sellAssetId} onChange={(e) => set("sellAssetId", e.target.value)}>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -216,7 +216,7 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
                   ))}
                 </Select>
               </Field>
-              <Field label="Buy asset" error={fieldErrors.buyAssetId}>
+              <Field label="Buy asset" hint="The money you want to receive. It must be different from the money you sell." error={fieldErrors.buyAssetId}>
                 <Select value={draft.buyAssetId} onChange={(e) => set("buyAssetId", e.target.value)}>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -225,10 +225,10 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
                   ))}
                 </Select>
               </Field>
-              <Field label="Exact sell quantity" hint="Token amount, up to 7 decimal places. Fixed for the auction." error={fieldErrors.sellAmount}>
+              <Field label="Exact sell quantity" hint={sellAsset ? `Amount of ${assetLabel(sellAsset.id)} to sell, in normal units (for example, 1000 means 1,000 ${assetLabel(sellAsset.id)}). Minimum 0.0000001; maximum right now ${formatUnits(maxSellUnits(sellAsset.balance, sellAsset.riskRemaining))} ${assetLabel(sellAsset.id)}. ${sellAsset.riskRemaining != null ? "This maximum is the smaller of your available balance and your remaining limit. " : ""}Up to 7 decimal places; no commas. This amount is fixed once you open the request.` : "Choose the asset you want to sell first."} error={fieldErrors.sellAmount}>
                 <Input inputMode="decimal" value={draft.sellAmount} onChange={(e) => set("sellAmount", e.target.value)} />
               </Field>
-              <Field label="Minimum receive (gross quote)" hint="Local-sim excludes gross quotes below this amount; execution fee is deducted from the winning quote." error={fieldErrors.minReceive}>
+              <Field label="Minimum receive (gross quote)" hint={`Total ${assetLabel(draft.buyAssetId)} you want for the whole amount you sell, before the fee. Offers below this are refused, and the fee is taken from the winning offer. Minimum 0.0000001, up to 7 decimal places; no commas.`} error={fieldErrors.minReceive}>
                 <Input inputMode="decimal" value={draft.minReceive} onChange={(e) => set("minReceive", e.target.value)} />
               </Field>
             </div>
@@ -264,7 +264,7 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
                   {fieldErrors.makers}
                 </p>
               ) : null}
-              <p className="mt-4 text-sm text-[var(--muted)]">Maker cap is 10 per RFQ to bound execution cost.</p>
+              <p className="mt-4 text-sm text-[var(--muted)]">Choose between 1 and 10 dealers for each request.</p>
             </fieldset>
           </Card>
 
@@ -273,18 +273,18 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
               <Field label="Commit window (s)" hint="30–3600 whole seconds. The default is 5 minutes, so one person can switch between dealers." error={fieldErrors.commitWindowSeconds}>
                 <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", e.target.value)} />
               </Field>
-              <Field label="Reveal window (s)" hint="30–3600 whole seconds" error={fieldErrors.revealWindowSeconds}>
+              <Field label="Reveal window (s)" hint="30–3600 whole seconds. This starts after bidding closes, and dealers show their offers during this time." error={fieldErrors.revealWindowSeconds}>
                 <Input type="number" min={30} max={3600} value={draft.revealWindowSeconds} onChange={(e) => set("revealWindowSeconds", e.target.value)} />
               </Field>
-              <Field label="Grace window (s)" hint="10–3600 whole seconds" error={fieldErrors.graceWindowSeconds}>
+              <Field label="Grace window (s)" hint="10–3600 whole seconds. Time after dealers finish showing offers to choose the winner and complete the trade." error={fieldErrors.graceWindowSeconds}>
                 <Input type="number" min={10} max={3600} value={draft.graceWindowSeconds} onChange={(e) => set("graceWindowSeconds", e.target.value)} />
               </Field>
               </div></div>
               <div className="sq-ticket-field-group"><h3>Collateral and penalties</h3><div className="sq-ticket-fields">
-              <Field label="Maker collateral" error={fieldErrors.makerCollateral}>
+              <Field label="Maker collateral" hint={`Deposit each dealer locks when sending an offer, in ${assetLabel(draft.makerCollateralAssetId)}. Minimum 0.0000001, up to 7 decimal places; no commas.`} error={fieldErrors.makerCollateral}>
                 <Input inputMode="decimal" value={draft.makerCollateral} onChange={(e) => set("makerCollateral", e.target.value)} />
               </Field>
-              <Field label="Collateral asset" error={fieldErrors.makerCollateralAssetId}>
+              <Field label="Collateral asset" hint="The money each dealer uses for their deposit." error={fieldErrors.makerCollateralAssetId}>
                 <Select value={draft.makerCollateralAssetId} onChange={(e) => set("makerCollateralAssetId", e.target.value)}>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -293,15 +293,15 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
                   ))}
                 </Select>
               </Field>
-              <Field label="Non-reveal penalty (bps)" error={fieldErrors.nonRevealPenaltyBps} hint="0–5000">
+              <Field label="Non-reveal penalty (bps)" error={fieldErrors.nonRevealPenaltyBps} hint="0–5000 whole numbers. Share of the deposit lost if a dealer does not show a valid offer. 100 bps = 1%.">
                 <Input type="number" min={0} max={5000} value={draft.nonRevealPenaltyBps} onChange={(e) => set("nonRevealPenaltyBps", e.target.value)} />
               </Field>
-              <Field label="Winner default penalty (bps)" error={fieldErrors.winnerDefaultPenaltyBps} hint="0–5000">
+              <Field label="Winner default penalty (bps)" error={fieldErrors.winnerDefaultPenaltyBps} hint="0–5000 whole numbers. Share of the winner's deposit lost if the winning dealer fails to complete the trade. 100 bps = 1%.">
                 <Input type="number" min={0} max={5000} value={draft.winnerDefaultPenaltyBps} onChange={(e) => set("winnerDefaultPenaltyBps", e.target.value)} />
               </Field>
               </div></div>
               <div className="sq-ticket-field-group"><h3>Execution fee</h3><div className="sq-ticket-fields">
-              <Field label="Execution fee (bps)" error={fieldErrors.feeBps} hint="0–500">
+              <Field label="Execution fee (bps)" error={fieldErrors.feeBps} hint="0–500 whole numbers. Fee taken from the winning offer. 100 bps = 1%, so 500 bps = 5%.">
                 <Input type="number" min={0} max={500} value={draft.feeBps} onChange={(e) => set("feeBps", e.target.value)} />
               </Field>
             </div></div>
@@ -309,10 +309,10 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
 
           <Card title="04 · Oracle risk guard" className="sq-ticket-card">
             <div className="sq-ticket-fields">
-              <Field label="Max reference age (s)" hint="10–3600 whole seconds" error={fieldErrors.oracleMaxAgeSeconds}>
+              <Field label="Max reference age (s)" hint="10–3600 whole seconds. The trade pauses if the reference price is older than this." error={fieldErrors.oracleMaxAgeSeconds}>
                 <Input type="number" min={10} max={3600} value={draft.oracleMaxAgeSeconds} onChange={(e) => set("oracleMaxAgeSeconds", e.target.value)} />
               </Field>
-              <Field label="Max deviation from reference (bps)" hint="1–5000 whole bps" error={fieldErrors.oracleMaxDeviationBps}>
+              <Field label="Max deviation from reference (bps)" hint="1–5000 whole numbers. How far the winning offer after fees may differ from the reference price. 100 bps = 1%." error={fieldErrors.oracleMaxDeviationBps}>
                 <Input type="number" min={1} max={5000} value={draft.oracleMaxDeviationBps} onChange={(e) => set("oracleMaxDeviationBps", e.target.value)} />
               </Field>
             </div>

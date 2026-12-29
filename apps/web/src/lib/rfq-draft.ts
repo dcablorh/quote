@@ -1,4 +1,4 @@
-import { parseAmount, rfqTicketSchema, type RfqTicket } from "@sealquote/domain";
+import { I128_MAX, MoneyError, parseAmount, rfqTicketSchema, type RfqTicket } from "@sealquote/domain";
 import { assetLabel, formatUnits } from "./format";
 import { formatRiskAmount, type RiskAmounts } from "./risk-format";
 
@@ -27,6 +27,24 @@ export function initialRfqDraft(makers: MakerOption[]): Draft {
     oracleMaxAgeSeconds: "300", oracleMaxDeviationBps: "150",
   };
 }
+
+/** Largest amount the stored number type can hold, in normal token units. */
+export const MAX_TOKEN_AMOUNT = formatUnits(I128_MAX);
+
+function amountFields(draft: Draft, field: "sellAmount" | "minReceive" | "makerCollateral") {
+  return assetLabel(field === "sellAmount" ? draft.sellAssetId : field === "minReceive" ? draft.buyAssetId : draft.makerCollateralAssetId);
+}
+
+export function amountError(draft: Draft, field: "sellAmount" | "minReceive" | "makerCollateral", cause: unknown): string {
+  const asset = amountFields(draft, field);
+  const value = draft[field];
+  if (value.length > 40) return "Enter at most 40 characters for the " + asset + " amount.";
+  if (cause instanceof MoneyError && cause.code === "OVERFLOW") {
+    return "This " + asset + " amount is too large. The maximum is " + MAX_TOKEN_AMOUNT + " " + asset + ".";
+  }
+  return "Enter an amount of " + asset + " greater than zero, with up to 7 digits after a decimal point. Use numbers only, without commas, for example 1000 or 1000.5.";
+}
+
 export function validateRfqDraft(draft: Draft, assets: AssetOption[], makers: MakerOption[]) {
   const errors: Record<string, string> = {};
   const integers = {} as Record<IntegerField, number>;
@@ -44,25 +62,25 @@ export function validateRfqDraft(draft: Draft, assets: AssetOption[], makers: Ma
       if (!/^\d+(\.\d{1,7})?$/.test(draft[field]) || draft[field].length > 40) throw new Error("invalid amount");
       const units = parseAmount(draft[field]);
       if (field === "sellAmount") sellUnits = units;
-    } catch {
-      errors[field] = "Enter a positive token amount with at most 7 decimal places.";
+    } catch (cause) {
+      errors[field] = amountError(draft, field, cause);
     }
   }
   const sell = assets.find((asset) => asset.id === draft.sellAssetId);
   if (!sell) errors.sellAssetId = "Select an available sell asset.";
   if (!assets.some((asset) => asset.id === draft.buyAssetId)) errors.buyAssetId = "Select an available buy asset.";
   if (!assets.some((asset) => asset.id === draft.makerCollateralAssetId)) errors.makerCollateralAssetId = "Select an available collateral asset.";
-  if (draft.sellAssetId === draft.buyAssetId) errors.buyAssetId = "Buy asset must differ from sell asset.";
+  if (draft.sellAssetId === draft.buyAssetId) errors.buyAssetId = "Choose a different asset to receive from the one you are selling.";
   if (sell && sellUnits !== null) {
-    if (sellUnits > BigInt(sell.balance)) errors.sellAmount = `Only ${formatUnits(sell.balance)} ${assetLabel(sell.id)} is available.`;
+    if (sellUnits > BigInt(sell.balance)) errors.sellAmount = `You only have ${formatUnits(sell.balance)} ${assetLabel(sell.id)} available to sell.`;
     else if (sell.riskRemaining != null && sellUnits > BigInt(sell.riskRemaining)) {
       errors.sellAmount = `This is more than the remaining limit. You can sell at most ${formatRiskAmount(sell.riskRemaining, sell.id)} of this money right now.`;
     }
   }
   const allowedMakers = new Set(makers.map((maker) => maker.accountId));
-  if (draft.eligibleMakerIds.length < 1 || draft.eligibleMakerIds.length > 10) errors.makers = "Select one to ten eligible makers.";
+  if (draft.eligibleMakerIds.length < 1 || draft.eligibleMakerIds.length > 10) errors.makers = "Choose between 1 and 10 dealers.";
   else if (new Set(draft.eligibleMakerIds).size !== draft.eligibleMakerIds.length || draft.eligibleMakerIds.some((id) => !allowedMakers.has(id))) {
-    errors.makers = "Select unique, currently approved makers.";
+    errors.makers = "Choose each dealer only once, from the approved dealers listed here.";
   }
   const parsed = rfqTicketSchema.safeParse({ ...draft, ...integers });
   if (!parsed.success) {

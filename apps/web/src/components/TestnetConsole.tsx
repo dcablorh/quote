@@ -242,7 +242,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
             {action === "open_rfq" && OPEN_GROUPS.map(({ title, fields }) => (
               <fieldset key={title} className="min-w-0 rounded-xl border border-[var(--border)] p-4 sm:col-span-2 sm:p-5">
                 <legend className="px-2 font-semibold">{title}</legend>
-                {title === "Trade terms" && <p className="mb-3 text-sm text-[var(--muted)]">New requests standardize on XLM and official Circle Testnet USDC. Reverse the two contract IDs for the opposite direction. Amounts are integer base units (7 decimals). Historical requests keep their originally recorded assets.</p>}
+                {title === "Trade terms" && <p className="mb-3 text-sm text-[var(--muted)]">New requests standardize on XLM and official Circle Testnet USDC. Reverse the two contract IDs for the opposite direction. On this page, enter whole numbers in the smallest units: 10,000,000 means 1 token, and 1 means 0.0000001 token. This differs from the main demo form, where you enter normal token amounts. Earlier requests keep the tokens they originally used.</p>}
                 {title === "Makers and collateral" && <p className="mb-3 text-sm text-[var(--muted)]">Official Circle Testnet USDC collateral. Each wallet holding USDC needs its issuer trustline: <span className="break-all mono">{CIRCLE_STELLAR_TESTNET_USDC_ISSUER}</span>.</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   {fields.map(([name, label, value]) => (

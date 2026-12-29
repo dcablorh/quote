@@ -10,6 +10,14 @@ const assets = [
 const base = initialRfqDraft(makers);
 const check = (changes: Partial<Draft>) => validateRfqDraft({ ...base, ...changes }, assets, makers);
 describe("RFQ review guard", () => {
+  it("accepts the smallest quantity and names the relevant asset in amount errors", () => {
+    expect(check({ sellAmount: "0.0000001" }).ticket).not.toBeNull();
+    expect(check({ sellAmount: "1,000" }).errors.sellAmount).toContain("XLM");
+    expect(check({ sellAssetId: "USDC:LOCALSIM", buyAssetId: "native", sellAmount: "0" }).errors.sellAmount).toContain("USDC (sim)");
+    expect(check({ minReceive: "0" }).errors.minReceive).toContain("USDC (sim)");
+    expect(check({ makerCollateral: "0" }).errors.makerCollateral).toContain("USDC (sim)");
+    expect(check({ minReceive: "999999999999999999999999999999999999999" }).errors.minReceive).toContain("too large");
+  });
   it("gives one person five minutes for each manual bidding and reveal step", () => {
     expect(base.commitWindowSeconds).toBe("300");
     expect(base.revealWindowSeconds).toBe("300");
@@ -30,7 +38,7 @@ describe("RFQ review guard", () => {
   });
   it("compares exact current balance and remaining risk headroom", () => {
     expect(check({ sellAmount: "200000" }).ticket).not.toBeNull();
-    expect(check({ sellAmount: "200000.0000001" }).errors.sellAmount).toMatch(/exposure limit/);
+    expect(check({ sellAmount: "200000.0000001" }).errors.sellAmount).toContain("200,000 XLM");
     expect(check({ sellAmount: "250000.0000001" }).errors.sellAmount).toMatch(/available/);
     expect(check({ sellAssetId: "USDC:LOCALSIM", buyAssetId: "native", sellAmount: "150000" }).ticket).not.toBeNull();
   });

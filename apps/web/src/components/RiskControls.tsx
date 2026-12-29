@@ -56,7 +56,7 @@ export function RiskControls({
             Sets the fixture reference price used by the simulation. It is labelled as a fixture and never presented as live market data.
           </p>
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-            <Field label="Reference price (buy units per 1 sell unit)">
+            <Field label="Reference price (buy units per 1 sell unit)" hint="Sample price for the demo: how many units of the money received equal 1 unit sold. Enter more than 0, with up to 7 decimal places.">
               <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />
             </Field>
             <Button onClick={() => post("/api/risk/oracle", { price }, "oracle")} loading={busy === "oracle"} disabled={busy !== null}>
@@ -79,7 +79,7 @@ export function RiskControls({
                 ))}
               </Select>
             </Field>
-            <Field label="Max taker sell exposure" hint="Token amount, up to 7 decimal places.">
+            <Field label="Max taker sell exposure" hint={`Most ${assetLabel(assetId)} your organization can have locked across unfinished sales, in normal units. Minimum 0.0000001; use up to 7 decimal places and no commas.`}>
               <Input inputMode="decimal" value={maxExposure} onChange={(e) => setMaxExposure(e.target.value)} />
             </Field>
             <Button onClick={() => post("/api/risk/limit", { assetId, maxExposure }, "limit")} loading={busy === "limit"} disabled={busy !== null || !maxExposure.trim()}>
