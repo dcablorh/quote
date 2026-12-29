@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/freighter-api";
+import { getNetworkDetails, isConnected, requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Button, Card, Input, Select } from "@sealquote/ui";
 import { rfqNumber } from "@/lib/testnet-input";
+import {
+  boundedWalletRequest, connectTestnetWallet, verifyTestnetWalletNetwork, WALLET_APPROVAL_MS,
+} from "@/lib/testnet-wallet-connection";
 import {
   CIRCLE_STELLAR_TESTNET_USDC, CIRCLE_STELLAR_TESTNET_USDC_ISSUER, STELLAR_TESTNET_XLM, validateStandardTestnetAssets, testnetAssetName,
   TESTNET_PASSPHRASE, checkTestnetCall, prepareTestnetCall, readTestnetRfq,
@@ -67,6 +70,8 @@ function positiveInteger(value: string, bits: number, allowZero = false) {
 
 export function TestnetConsole({ contractId }: { contractId: string }) {
   const [wallet, setWallet] = useState("");
+  const [walletStatus, setWalletStatus] = useState("");
+  const [walletError, setWalletError] = useState("");
   const [action, setAction] = useState<Action>("open_rfq");
   const [number, setNumber] = useState("1");
   const [rfq, setRfq] = useState<Rfq>();
@@ -97,17 +102,23 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
   }
 
   async function connect() {
-    const result = await requestAccess();
-    if (result.error || !result.address) throw new Error("Connect the Freighter extension and approve account access.");
-    await verifyNetwork();
-    setWallet(result.address);
+    // A cancelled, timed-out or wrong-network switch must not retain an old signer.
+    setWallet("");
+    setWalletError("");
+    try {
+      const address = await connectTestnetWallet(
+        { isConnected, requestAccess, getNetworkDetails }, TESTNET_PASSPHRASE, setWalletStatus,
+      );
+      setWallet(address);
+    } catch (reason) {
+      setWalletError(reason instanceof Error ? reason.message : "The wallet connection failed.");
+    } finally {
+      setWalletStatus("");
+    }
   }
 
   async function verifyNetwork() {
-    const network = await getNetworkDetails();
-    if (network.error || network.networkPassphrase !== TESTNET_PASSPHRASE) {
-      throw new Error("Switch Freighter to Stellar Testnet before continuing.");
-    }
+    await verifyTestnetWalletNetwork(getNetworkDetails, TESTNET_PASSPHRASE);
   }
 
   function receipt(result: NonNullable<Awaited<ReturnType<typeof checkTestnetCall>>>) {
@@ -214,8 +225,12 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
         setStatus("Signing cancelled.");
         return;
       }
-      setStatus("Approve the transaction in Freighter.");
-      const signed = await signTransaction(prepared.toXDR(), { address: wallet, networkPassphrase: TESTNET_PASSPHRASE });
+      setStatus("Approve the transaction in Freighter / Varial.");
+      const signed = await boundedWalletRequest(
+        () => signTransaction(prepared.toXDR(), { address: wallet, networkPassphrase: TESTNET_PASSPHRASE }),
+        WALLET_APPROVAL_MS,
+        "Wallet signing timed out. SealQuote did not submit the transaction. Close any old wallet prompt and review again.",
+      );
       if (signed.error || signed.signerAddress !== wallet) throw new Error("Freighter did not sign with the connected wallet.");
       setStatus("Waiting for ledger confirmation…");
       receipt(await submitTestnetCall(prepared, signed.signedTxXdr, (nextHash) => {
@@ -231,7 +246,9 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
       <Card title="Wallet transaction">
         <p className="break-all text-sm text-[var(--muted)]">Contract {contractId}</p>
         <div className="my-4">
-          <Button type="button" disabled={busy} onClick={() => void run(connect)}>{wallet ? "Switch wallet" : "Connect Freighter"}</Button>
+          <Button type="button" disabled={busy} onClick={() => void run(connect)}>{wallet ? "Switch wallet" : "Connect Freighter / Varial"}</Button>
+          {walletStatus && <p role="status" className="mt-2 text-sm">{walletStatus}</p>}
+          {walletError && <p role="alert" className="mt-2 text-sm text-[var(--negative)]">{walletError}</p>}
           {wallet && <p className="mono mt-2 break-all text-sm">{wallet}</p>}
         </div>
         <form onSubmit={submit} className="space-y-7">
