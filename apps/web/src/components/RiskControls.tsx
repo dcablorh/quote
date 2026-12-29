@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Field, Input, Notice, Select } from "@sealquote/ui";
 import { assetLabel } from "@/lib/format";
+import { formatRiskAmount, riskAmountInput } from "@/lib/risk-format";
 import type { AssetOption } from "@/components/NewRfqForm";
 
 export function RiskControls({
@@ -18,13 +19,13 @@ export function RiskControls({
   canManage: boolean;
   canSim: boolean;
   currentPrice: string;
-  limits: { orgId: string; assetId: string; maxExposure: string }[];
+  limits: { orgId: string; assetId: string; limitBaseUnits: string }[];
   orgId: string;
 }) {
   const router = useRouter();
   const [price, setPrice] = useState(currentPrice);
   const [assetId, setAssetId] = useState(assets[0]?.id ?? "native");
-  const [maxExposure, setMaxExposure] = useState(() => limits.find((l) => l.assetId === assets[0]?.id)?.maxExposure ?? "");
+  const [maxExposure, setMaxExposure] = useState(() => riskAmountInput(limits.find((l) => l.assetId === assets[0]?.id)?.limitBaseUnits));
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
 
@@ -70,7 +71,7 @@ export function RiskControls({
           <p className="text-[13px] font-semibold">Exposure limit ({orgId})</p>
           <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
             <Field label="Asset">
-              <Select value={assetId} onChange={(e) => { setAssetId(e.target.value); setMaxExposure(limits.find((l) => l.assetId === e.target.value)?.maxExposure ?? ""); }}>
+              <Select value={assetId} onChange={(e) => { setAssetId(e.target.value); setMaxExposure(riskAmountInput(limits.find((l) => l.assetId === e.target.value)?.limitBaseUnits)); }}>
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
                     {assetLabel(a.id)}
@@ -86,7 +87,7 @@ export function RiskControls({
             </Button>
           </div>
           <p className="text-[13px] text-[var(--muted)]">
-            Existing limits: {limits.length === 0 ? "none" : limits.map((l) => `${assetLabel(l.assetId)} ≤ ${l.maxExposure}`).join(" · ")}
+            Existing limits: {limits.length === 0 ? "none" : limits.map((l) => formatRiskAmount(l.limitBaseUnits, l.assetId)).join(" · ")}
           </p>
         </div>
       ) : null}

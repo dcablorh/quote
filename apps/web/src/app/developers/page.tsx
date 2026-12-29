@@ -25,7 +25,7 @@ const ENDPOINTS = [
   ["GET", "/api/balances", "Available and reserved balances"],
   ["GET", "/api/events?since=N", "Cursor-based ledger events"],
   ["GET", "/api/oracle", "Reference feed snapshot and guard limits"],
-  ["GET", "/api/risk", "Exposure, limits, exceptions and pause state"],
+  ["GET", "/api/risk", "Exposure, limits, remaining amounts, exceptions and pause state"],
   ["GET", "/api/analytics", "Execution metrics and trade confirmations"],
   ["GET", "/api/testnet", "Live Stellar Testnet RPC health, contract ID, and verified tx hashes"],
 ];
@@ -185,6 +185,9 @@ async function DevelopersPage() {
             </tbody>
           </table>
         </div>
+        <p className="mt-3 text-[13px] leading-[18px] text-[var(--muted)]">
+          In /api/risk, each exposure row's locked, makerCollateralLocked, limitBaseUnits and remainingUnits values are whole numbers in the smallest units of the asset (10,000,000 = 1 token). The limit value on that row, and maxExposure in the limits list, are the same saved limit written as a normal token amount. A null limit or remaining amount means no limit is set.
+        </p>
         <p className="mt-3 text-[13px] leading-[18px] text-[var(--muted)]">
           All mutations require an authenticated member session, tenant membership and a role permission. Errors return {"{ error: { code, message } }"} with typed codes. Writes accept an Idempotency-Key header to prevent duplicate RFQ creation.
         </p>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, Card, Field, Input, Notice, Select } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
+import { displayRisk, formatRiskAmount } from "@/lib/risk-format";
 import { parseAmount, type RfqTicket } from "@sealquote/domain";
 import { initialRfqDraft, restoreRfqDraft, validateRfqDraft, type Draft, type AssetOption, type MakerOption } from "@/lib/rfq-draft";
 export type { AssetOption, MakerOption } from "@/lib/rfq-draft";
@@ -361,9 +362,21 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
                 <dt className="text-[var(--muted)]">Taker available</dt>
                 <dd className="num">{formatUnits(sellAsset?.balance ?? "0")} {assetLabel(draft.sellAssetId)}</dd>
               </div>
+              {sellAsset?.risk ? (
+                <>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--muted)]">Taker sell limit</dt>
+                    <dd className="num">{displayRisk(sellAsset.risk, draft.sellAssetId).limit}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-[var(--muted)]">Taker sell locked</dt>
+                    <dd className="num">{displayRisk(sellAsset.risk, draft.sellAssetId).locked}</dd>
+                  </div>
+                </>
+              ) : null}
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Remaining exposure limit</dt>
-                <dd className="num">{sellAsset?.riskRemaining != null ? `${formatUnits(sellAsset.riskRemaining)} ${assetLabel(draft.sellAssetId)}` : "No configured limit"}</dd>
+                <dd className="num">{formatRiskAmount(sellAsset?.risk ? sellAsset.risk.remainingUnits : sellAsset?.riskRemaining, draft.sellAssetId, "No configured limit")}</dd>
               </div>
             </dl>
             <p className="mt-3 text-[13px] leading-[18px] text-[var(--muted)]">

@@ -4,7 +4,8 @@ import { Badge, Card, Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { RiskControls } from "@/components/RiskControls";
 import { SimControls } from "@/components/SimControls";
-import { assetLabel, bpsToPct, formatUnits, utc } from "@/lib/format";
+import { assetLabel, bpsToPct, utc } from "@/lib/format";
+import { displayRisk } from "@/lib/risk-format";
 import { can } from "@sealquote/domain";
 import { pageActor } from "@/server/http";
 import { getRisk, requireActor } from "@/server/service";
@@ -60,13 +61,14 @@ async function RiskPage() {
                 <th scope="col" className="py-2 pr-3 text-right">Taker sell locked</th>
                 <th scope="col" className="py-2 pr-3 text-right">Maker collateral locked</th>
                 <th scope="col" className="py-2 pr-3 text-right">Taker sell limit</th>
+                <th scope="col" className="py-2 pr-3 text-right">Remaining</th>
                 <th scope="col" className="py-2">Utilization</th>
               </tr>
             </thead>
             <tbody>
               {risk.exposure.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-3 text-sm text-[var(--muted)]">
+                  <td colSpan={7} className="py-3 text-sm text-[var(--muted)]">
                     No locked exposure yet.
                   </td>
                 </tr>
@@ -75,9 +77,10 @@ async function RiskPage() {
                   <tr key={`${e.orgId}:${e.assetId}`} className="border-b border-[var(--border)] last:border-0">
                     <td className="py-2 pr-3">{state.orgs.find((o) => o.id === e.orgId)?.name ?? e.orgId}</td>
                     <td className="py-2 pr-3">{assetLabel(e.assetId)}</td>
-                    <td className="num py-2 pr-3 text-right">{formatUnits(e.locked)}</td>
-                    <td className="num py-2 pr-3 text-right">{formatUnits(e.makerCollateralLocked)}</td>
-                    <td className="num py-2 pr-3 text-right">{formatUnits(e.limitBaseUnits)}</td>
+                    <td className="num py-2 pr-3 text-right">{displayRisk(e).locked}</td>
+                    <td className="num py-2 pr-3 text-right">{displayRisk(e).makerCollateralLocked}</td>
+                    <td className="num py-2 pr-3 text-right">{e.limitBaseUnits === null ? "—" : displayRisk(e).limit}</td>
+                    <td className="num py-2 pr-3 text-right">{e.remainingUnits === null ? "—" : displayRisk(e).remaining}</td>
                     <td className="num py-2">
                       {e.utilisationBps !== null ? (
                         <RatioBar value={e.utilisationBps} label={`Utilization ${bpsToPct(e.utilisationBps)}`}/>
@@ -117,7 +120,7 @@ async function RiskPage() {
             canManage={canManage}
             canSim={canSim}
             currentPrice={risk.oracle.snapshot?.price ?? "1.0"}
-            limits={risk.limits.filter((l) => l.orgId === actor.orgId)}
+            limits={risk.exposure.filter((e) => e.orgId === actor.orgId && e.limitBaseUnits !== null).map((e) => ({ orgId: e.orgId, assetId: e.assetId, limitBaseUnits: e.limitBaseUnits as string }))}
             orgId={actor.orgId}
           />
           {!canManage ? <p className="text-sm text-[var(--muted)]">Risk limits are managed by risk officers, approvers and admins.</p> : null}

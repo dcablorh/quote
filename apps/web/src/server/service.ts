@@ -511,10 +511,10 @@ export function getOracle(state: AppState) {
 
 export function getRisk(state: AppState, actor: Actor) {
   const now = ledgerNow(state);
-  const exposure: { orgId: string; assetId: string; locked: string; makerCollateralLocked: string; limit: string | null; limitBaseUnits: string | null; utilisationBps: number | null }[] = [];
+  const exposure: { orgId: string; assetId: string; locked: string; makerCollateralLocked: string; limit: string | null; limitBaseUnits: string | null; remainingUnits: string | null; utilisationBps: number | null }[] = [];
   for (const org of state.orgs) {
     for (const asset of ASSETS) {
-      const { locked, limit, limitUnits } = getTakerSellExposure(state, org.id, asset.id);
+      const { locked, limit, limitUnits, remainingUnits } = getTakerSellExposure(state, org.id, asset.id);
       // Maker collateral belongs to the maker's account, not the RFQ's taker.
       // It is disclosed separately and is not counted against the taker-sell limit.
       const makerCollateralLocked = state.ledger.escrows
@@ -528,6 +528,7 @@ export function getRisk(state: AppState, actor: Actor) {
         makerCollateralLocked: makerCollateralLocked.toString(),
         limit,
         limitBaseUnits: limitUnits?.toString() ?? null,
+        remainingUnits: remainingUnits?.toString() ?? null,
         utilisationBps: limitUnits !== null ? Number((locked * 10000n) / limitUnits) : null,
       });
     }

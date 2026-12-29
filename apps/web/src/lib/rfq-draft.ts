@@ -1,5 +1,6 @@
 import { parseAmount, rfqTicketSchema, type RfqTicket } from "@sealquote/domain";
 import { assetLabel, formatUnits } from "./format";
+import { formatRiskAmount, type RiskAmounts } from "./risk-format";
 
 const INTEGER_BOUNDS = {
   commitWindowSeconds: [30, 3600, "Commit window"],
@@ -13,7 +14,7 @@ const INTEGER_BOUNDS = {
 } as const;
 type IntegerField = keyof typeof INTEGER_BOUNDS;
 export type Draft = Omit<RfqTicket, IntegerField | "referencePrice"> & Record<IntegerField, string>;
-export type AssetOption = { id: string; label: string; balance: string; riskRemaining?: string | null };
+export type AssetOption = { id: string; label: string; balance: string; riskRemaining?: string | null; risk?: RiskAmounts };
 export type MakerOption = { accountId: string; name: string; orgName: string };
 
 export function initialRfqDraft(makers: MakerOption[]): Draft {
@@ -55,7 +56,7 @@ export function validateRfqDraft(draft: Draft, assets: AssetOption[], makers: Ma
   if (sell && sellUnits !== null) {
     if (sellUnits > BigInt(sell.balance)) errors.sellAmount = `Only ${formatUnits(sell.balance)} ${assetLabel(sell.id)} is available.`;
     else if (sell.riskRemaining != null && sellUnits > BigInt(sell.riskRemaining)) {
-      errors.sellAmount = `Only ${formatUnits(sell.riskRemaining)} ${assetLabel(sell.id)} remains within the taker sell exposure limit.`;
+      errors.sellAmount = `This is more than the remaining limit. You can sell at most ${formatRiskAmount(sell.riskRemaining, sell.id)} of this money right now.`;
     }
   }
   const allowedMakers = new Set(makers.map((maker) => maker.accountId));

@@ -27,11 +27,20 @@ async function NewRfqPage() {
     );
   }
   const oracle = getOracle(state);
+  const riskFor = (id: string) => {
+    const e = getTakerSellExposure(state, actor.orgId, id);
+    const risk = {
+      locked: e.locked.toString(),
+      limitBaseUnits: e.limitUnits?.toString() ?? null,
+      remainingUnits: e.remainingUnits?.toString() ?? null,
+    };
+    return { riskRemaining: risk.remainingUnits, risk };
+  };
   const assets = ["native", "USDC:LOCALSIM", "EURC:LOCALSIM"].map((id) => ({
     id,
     label: id,
     balance: state.ledger.accounts.find((a) => a.id === actor.accountId)?.balances[id] ?? "0",
-    riskRemaining: getTakerSellExposure(state, actor.orgId, id).remainingUnits?.toString() ?? null,
+    ...riskFor(id),
   }));
   const counterpartyNames = new Set(
     state.counterparties.filter((c) => c.orgId === actor.orgId && c.status === "approved").map((c) => c.name),
