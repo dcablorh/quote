@@ -37,7 +37,7 @@ website before running the e2e tests, or they may hit an old server.
   an automatic test. A browser-driven three-wallet auction is not automated.
 - **Accessibility audit:** semantic markup, focus styles and reduced motion are
   in place, but no automated audit or screen-reader pass has been done.
-- **Database:** the PostgreSQL tables exist but the app still uses a JSON file.
+- **Database:** without `DATABASE_URL` the app uses a JSON file. With `DATABASE_URL`, as on the hosted website, it keeps the demo in one shared Postgres database, and each change locks the saved demo so two changes at once cannot overwrite each other. The separate tables in `apps/web/db/migrations/0001_init.sql` are not used.
 - **API safety:** no rate limiting, no anti-forgery token, no signed notices to
   other apps.
 - **Risk screen:** emergency pause is display-only; approval thresholds are not

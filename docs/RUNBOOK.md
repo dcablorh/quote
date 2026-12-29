@@ -16,7 +16,7 @@ node scripts/smoke.mjs
 
 Pick a person from the top bar to act as them. If you have not chosen anyone,
 the app shows the treasury trader (Dana Okafor). Demo data lives in
-`apps/web/.data/store.json`.
+`apps/web/.data/store.json`, unless `DATABASE_URL` is set; then it lives in the shared Postgres database.
 
 The browser demo uses the built-in pretend ledger and always shows a
 `LOCAL-SIM · simulated` badge.
@@ -75,14 +75,14 @@ node scripts/testnet-deploy.mjs
 After deploying, set `SEALQUOTE_TESTNET_CONTRACT_ID` to the new program ID for
 the website. The wallet walkthrough is in [`DEMO.md`](DEMO.md).
 
-## Database (not used by the running app yet)
+## Database
 
 ```bash
 docker compose up -d db
 psql "$DATABASE_URL" -f apps/web/db/migrations/0001_init.sql
 ```
 
-The app still reads and writes its JSON file. This is here for later.
+These commands set up the separate tables in `apps/web/db/migrations/0001_init.sql`, which the app does not use. The app uses Postgres only when `DATABASE_URL` is set. It then creates its own single table, `sealquote_state`, and fills it with the demo starting data only if it is empty. Without `DATABASE_URL`, the app keeps using its JSON file.
 
 ## When something goes wrong
 

@@ -34,7 +34,7 @@ Browser
 4. The whole result is written to the data file in one go, so a crash cannot
    leave half a trade saved. The worker re-checks the file afterwards.
 
-The website demo uses a file on disk (`.data/store.json`) as its ledger. The
+The website demo uses a file on disk (`.data/store.json`) as its ledger when `DATABASE_URL` is not set. When `DATABASE_URL` is set, as on the hosted website, the same demo is kept in one shared Postgres database. The
 real Stellar rules live in the Rust program and are exercised through `/testnet`
 and the live deployment recorded in `docs/STELLAR_2026.md`.
 
@@ -42,18 +42,25 @@ and the live deployment recorded in `docs/STELLAR_2026.md`.
 
 | Thing | Where | Notes |
 | --- | --- | --- |
-| Organisations, people, role | saved data file | admin, trader, risk, approver, dealer |
-| Approved counterparties | saved data file | per organisation |
-| Risk limits | saved data file | per organisation and asset |
+| Organisations, people, role | saved data | admin, trader, risk, approver, dealer |
+| Approved counterparties | saved data | per organisation |
+| Risk limits | saved data | per organisation and asset |
 | Requests (RFQs) | ledger | terms are frozen once opened |
 | Sealed offers | ledger | only the fingerprint until opened; opened price only after opening |
 | Locked money (escrow) | ledger | who, which asset, how much, why |
 | Settlement | ledger | hash, ledger number, fee, net amount |
 | Reference price | ledger | labelled as a sample, not live |
-| Audit trail | saved data file | who did what, when, and whether it worked |
+| Audit trail | saved data | who did what, when, and whether it worked |
 
-A PostgreSQL version of the same tables exists in
-`apps/web/db/migrations/0001_init.sql`, but the running app does not use it yet.
+When `DATABASE_URL` is set, the whole demo is saved as one record in the
+`sealquote_state` table. The app creates this table itself. Every change runs
+inside a transaction that first locks that record, so two copies of the website
+changing the demo at the same time take turns and neither overwrites the other.
+The record is only filled with the demo starting data when it does not exist
+yet, so a restart never wipes saved work.
+
+A more detailed PostgreSQL design with separate tables exists in
+`apps/web/db/migrations/0001_init.sql`, but the running app does not use it.
 
 ## What is trusted
 

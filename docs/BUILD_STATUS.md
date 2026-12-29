@@ -45,7 +45,7 @@ Legend: **verified on testnet** = confirmed by a live test network transaction; 
 | SE-14 | Market expansion | P2 | planned | — | Out of scope for this slice. |
 | — | Soroban contract | P0 | verified on testnet | Built WASM and 5 of 5 host tests pass (unlisted dealer rejection, trusted price check, rollback, ten-dealer finalization, expiry/refund, commitment parity). Deployed program ran the full three-dealer flow on the test network; fees per step are recorded in `docs/STELLAR_2026.md`. Ten-dealer finalization measured 385,315 instructions, 54,041 memory bytes in the local host estimate. | Saved-data lifetime extension (TTL), fee recipient policy and a live market price feed remain open. |
 | — | Testnet deployment | P0 | verified on testnet | Program `CDGAQEBLLSRHBUJ7XNOODHS43RXWVV4M5QOGQRFPO4EYR5M5VXKTHHMJ` deployed and exercised with 20 confirmed test network transactions (three dealers, settlement, two refunds). Every hash, ledger number and fee is listed in the README and `docs/STELLAR_2026.md`; complete list above; raw run file kept locally at `.data/testnet-demo-verified.jsonl`. | Test money only. A live market price feed is not connected: the price must be signed by the request's chosen price signer. Earlier two-dealer deployment notes: `docs/STELLAR_PREVIOUS_DEPLOYMENT.md`. |
-| — | PostgreSQL | P0 | written | `apps/web/db/migrations/0001_init.sql`, `docker-compose.yml`. | Not run; Docker/Postgres absent. Runtime uses file-backed JSON store (`SEALQUOTE_DATA_DIR`). |
+| — | PostgreSQL | P0 | written | `apps/web/db/migrations/0001_init.sql`, `docker-compose.yml`. | Not run; Docker/Postgres absent. Without `DATABASE_URL`, the app uses a file-backed JSON store (`SEALQUOTE_DATA_DIR`). With `DATABASE_URL`, it uses one shared Postgres table, `sealquote_state`. |
 | — | Ledger indexer/worker | P0 | implemented | `apps/worker/src/reconcile.ts`: monotonic sequence, duplicate event detection, non-integer balance check, settled-with-locked-escrow, exception queue; unit tests. | Reads the local store; no live RPC cursor ingestion yet. |
 | — | Accessibility | P0 | partial | Semantic landmarks, skip link, labels, aria-current, focus-visible outline, reduced-motion CSS, 44px targets, WCAG AA palette intended. | No automated axe audit or screen-reader pass yet. |
 
@@ -54,7 +54,7 @@ Legend: **verified on testnet** = confirmed by a live test network transaction; 
 - The browser demo runs on the **local-sim** ledger adapter. It is visibly labelled "LOCAL-SIM · simulated" and must not be described as testnet or mainnet. The real test network run is recorded separately (see `docs/STELLAR_2026.md`).
 - The reference price in the browser demo is a fixture, visibly labelled "fixture — not live".
 - Demo authentication is a seeded member directory plus a cookie. It is not production auth.
-- Store persistence is a single-process JSON file. Postgres/Drizzle repository is not wired.
+- Store persistence is a single-process JSON file unless `DATABASE_URL` is set. Then the demo is kept in one shared Postgres table and each change locks it while saving. The separate-table design in `apps/web/db/migrations/0001_init.sql` is still not used.
 - Playwright exercised the responsive UI, navigation, keyboard focus, theme persistence and quote backup. A browser-driven three-wallet auction remains open.
 - Hidden offers become public once they are opened. Hiding only lasts until the opening window, which is the limit of the design.
 - Test network use is play money only; no independent security or legal review has been done.
@@ -103,3 +103,7 @@ that check. Design decisions are recorded in docs/DESIGN.md.
 * Unsubmitted drafts are stored per browser tab, member, organization, session state and network; restored on ordinary navigation/reload; cleared on successful creation or explicit discard. Preview drafts remain distinct from active-member drafts, and different demo members do not share draft state. Browser storage failure warns before an unload or link navigation.
 * Native confirmation loops Tab/Shift+Tab and restores the originating focus after cancellation. Role-inapplicable navigation is hidden, direct Analytics denies maker access in plain language, and invalid RFQ identifiers receive an RFQ-specific message. Testnet wallet review still requires a connected wallet; no live transaction was submitted.
 * Verification: Web 36 tests, domain 31, Stellar 21, worker 4, API end-to-end 13 (105 total) passed; workspace TypeScript and local production Next build passed. API tests use an isolated synthetic local simulator. Browser replay of the fixed local build was unavailable because the separate cloud browser could not reach its loopback address; no new hosted deployment or mobile playback is claimed by this record.
+
+## 29 December: shared storage for the hosted demo
+
+The hosted website kept its demo in a temporary file on each server copy, so a request saved by one copy could be missing on another. When `DATABASE_URL` is set, the demo is now kept in one shared Postgres database. Each change runs in a transaction that locks the saved demo first. The local file mode still works when `DATABASE_URL` is not set.

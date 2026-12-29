@@ -21,7 +21,7 @@ version we used, how it was checked and what we do about it.
 | Zod | 4.6.7 | Unit and API tests | Works. | — |
 | Vitest | 5.1.2 | Unit and API tests | Works. | — |
 | `@noble/hashes` | 2.0.1 | Used to turn text into numbers for the fingerprint | Works. | — |
-| PostgreSQL | 17 in Docker Compose | Not run (Docker missing) | Not verified. | The browser demo uses a JSON file. |
+| PostgreSQL | 17 in Docker Compose | Not run (Docker missing) | Not verified. | The browser demo uses a JSON file unless `DATABASE_URL` is set. The hosted website sets it and keeps the demo in one shared Postgres database. |
 | Playwright | Available on npm | Not installed; browsers missing | Not verified. | API tests and screenshots used instead. |
 
 ## The sealing fingerprint, step by step
