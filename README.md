@@ -83,6 +83,8 @@ All 4 practice USDC used in this run could still be accounted for across the thr
 
 Another separate script later [traded 0.50 practice USDC for 0.51 XLM](https://stellar.expert/explorer/testnet/tx/83a486994e2accb8c5e081d693a50a90e9dab4e4a17e835a4fb9ab5cdeec10bc) on Stellar's practice network.
 
+On the **/testnet** page, SealQuote waits up to two minutes for you to approve connecting your wallet or signing a transaction. If the wallet does not answer in time, you can close the old wallet window and try again. The website ignores a late answer and cannot close the wallet's own window. The website checks your account and network again after you sign, and does not send the transaction if either has changed or if the transaction has expired. If a transaction may have been sent but the result is unknown, the website asks you to check that transaction and prevents another one until its result is known.
+
 Only the form on the test-network page and this app's connection code limit new requests to these two tokens. The program on Stellar itself did not change and still allows other tokens if someone calls it another way. Older trades keep the money they originally used. See [the full record](docs/CIRCLE_TESTNET_ASSET.md).
 
 ## What is in each folder
@@ -102,7 +104,7 @@ pnpm install
 pnpm --filter @sealquote/domain test     # 31 tests
 pnpm --filter @sealquote/stellar test    # 28 tests
 pnpm --filter @sealquote/worker test     # 4 tests
-pnpm --filter @sealquote/web test        # 62 tests with a shared test database
+pnpm --filter @sealquote/web test        # 75 tests with a shared test database
 pnpm --filter @sealquote/web build
 SEALQUOTE_DATA_DIR=/tmp/sealquote-test-data pnpm --filter @sealquote/web start   # leave running on port 3100
 pnpm --filter @sealquote/e2e test        # 14 tests against the running website
