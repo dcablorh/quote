@@ -79,7 +79,7 @@ On 29 December 2026, three separate scenarios were checked on the deployed Stell
 | Invalid action | The program rejected a request to trade an asset for itself and an attempt to show an offer before bidding closed. Both failed during preparation; neither transaction was submitted, and the invalid requests moved no funds. |
 | No offers (RFQ 229565360046793) | The request [expired without a winner](https://stellar.expert/explorer/testnet/tx/345e9bd5343f5e46d8663ec2c95a40ce07cba2b76129ea470deef926ac97aad4) and [the business received its 0.25 XLM back](https://stellar.expert/explorer/testnet/tx/d8a38d07e3df733e1655c4abcfbc16c1a1198ff87e5565fd44f3f736a41e741d). |
 
-All 4.0000000 test USDC used in this run was accounted for across the three wallets, and both requests ended with no locked selling funds remaining. The transactions were signed by the SDK rather than through a browser wallet. The earlier run above used a different test token; it was not Circle USDC. The new form is implemented in source, and the public Vercel site should be checked for the updated token defaults before relying on the latest interface.
+All 4 practice USDC used in this run could still be accounted for across the three wallets, and neither request still held the business's money. A script sent these transactions; they were not approved through a wallet in a browser. The earlier run above used a different test token, which was not Circle's USDC.
 
 Only the form on the test-network page limits new requests to these two tokens. The program on Stellar itself did not change and still allows other tokens if someone calls it another way. Older trades keep the money they originally used. See [the full record](docs/CIRCLE_TESTNET_ASSET.md).
 
@@ -100,14 +100,14 @@ pnpm install
 pnpm --filter @sealquote/domain test     # 31 tests
 pnpm --filter @sealquote/stellar test    # 24 tests
 pnpm --filter @sealquote/worker test     # 4 tests
-pnpm --filter @sealquote/web test        # 52 tests with a shared test database
+pnpm --filter @sealquote/web test        # 61 tests with a shared test database
 pnpm --filter @sealquote/web build
 SEALQUOTE_DATA_DIR=/tmp/sealquote-test-data pnpm --filter @sealquote/web start   # leave running on port 3100
 pnpm --filter @sealquote/e2e test        # 14 tests against the running website
 node scripts/lint.mjs
 ```
 
-For the Circle USDC and dealer receipt update, 80 automated tests passed (42 website, 24 Stellar integration/unit, 14 local API), including checks that invalid amounts and wrong-account requests are blocked. The production build and TypeScript checks passed. Eight separate Postgres tests were skipped because no dedicated test database was configured for that run.
+When the Circle USDC and dealer receipt update was first made, 80 automated tests passed: 42 for the website, 24 for the Stellar connection and 14 for the website's connection point for other programs. The shared database tests were not run that time.
 
 The shared database tests run only when `SEALQUOTE_TEST_DATABASE_URL` points to a separate test database. Those tests delete the saved data in that database.
 
@@ -121,12 +121,16 @@ cargo test
 stellar contract build
 ```
 
+## Trading limits in the demo
+
+Each organisation has a limit on how much of each kind of money it can have locked in unfinished sales. Limits are entered and shown as normal amounts, for example 200,000 XLM. The **Risk** page shows the limit, the amount currently locked, and the amount left. The **New RFQ** form shows the same amounts for the money you chose to sell. The website refuses a new request that would go over the limit. Dealers' deposits are shown separately and do not count toward this limit.
+
 ## What is pretend or not built yet
 
 - **The website demo is a simulation.** Switching between people and trading on the website uses pretend money kept by the website. These trades are not sent to Stellar. The test-network results above were separate runs. The `/testnet` page lets you connect a Stellar wallet and approve the steps on the test network yourself.
 - **The demo uses a fixed sample price.** The demo starts with a sample price of 1, marked `fixture — not live`. A risk officer, approver or admin can change this sample price. There is no live market price feed. On the test network, the person chosen to supply the reference price signs it, and the program checks that price before completing a trade.
 - **Where the demo data is saved.** On your own computer, if `DATABASE_URL` is not set, the app saves the demo in a simple file (`.data/store.json`), so it still runs with one command. The hosted website has `DATABASE_URL` set and saves the demo in one shared Postgres database instead. Every copy of the hosted website reads and writes that same database, so a request made by one copy shows up for the others. Each change locks the saved demo while it is being made, so two dealers sending offers at the same moment cannot lose an offer, and a trade cannot be settled twice. The first time the website starts, it fills the database with the demo people and balances only if the database is empty; starting again never wipes what is already there. If the database cannot be reached, the website shows an error instead of quietly using an empty demo. The tables in `apps/web/db/migrations/0001_init.sql` are a separate, more detailed design that the app does not use.
-- **Demo sign-ins have no password.** Anyone can choose any demo person, including the admin. The website checks which actions each chosen person is allowed to do and hides menu items that person can't use, but it does not check who the visitor really is.
+- **Demo sign-ins have no password.** Anyone can choose any demo person, including the admin. The website checks which actions each chosen person is allowed to do and hides menu items that person can't use, but it does not check who the visitor really is. If someone opens a page their chosen role can't use, the website explains this and offers a way back.
 - **Pausing is partly automatic.** If the reference price is missing or too old, or the winning offer is too far from that price, the app refuses to complete the trade and counts it as paused on the **Risk** screen. There is no button for an admin to stop all trading by hand. The **Risk** screen shows the business's locked selling money separately from each dealer's deposits; only the selling money counts toward the business's limit. Rules that require a second person's approval above a certain amount are not built.
 - **The two versions check the lowest acceptable offer differently.** In the website demo, an offer can win if it meets the business's minimum before the fee is taken off. On the Stellar test network, the offer must still meet that minimum after the fee. In both versions, the fee is taken from the winning offer.
 - **Offers stop being hidden when they are shown.** The app does not promise permanent privacy. The person running the website controls its saved data, so visitors have to trust that person to run it correctly.
