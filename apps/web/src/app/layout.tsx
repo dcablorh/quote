@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import type { Metadata } from "next";
 import "./globals.css";
 import "@fontsource-variable/inter";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   description: "Fixed-size sealed-bid RFQ and atomic settlement on Stellar.",
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
+async function RootLayout({ children }: { children: React.ReactNode }) {
   const state = loadViewState();
   const authenticated = await currentActor();
   const actor = authenticated ?? await pageActor();
@@ -41,4 +42,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </body>
     </html>
   );
+}
+
+export default function RootLayoutWithState(...args: Parameters<typeof RootLayout>) {
+  return withRequestState(false, () => RootLayout(...args));
 }

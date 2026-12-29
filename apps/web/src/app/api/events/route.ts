@@ -1,7 +1,8 @@
+import { routeState } from "@/server/request-state";
 import { currentActor, fail, ok, withState } from "@/server/http";
 import { errorResponse, getEvents, requireActor } from "@/server/service";
 
-export async function GET(req: Request) {
+async function handleGet(req: Request) {
   try {
     const state = withState();
     const actor = requireActor(await currentActor());
@@ -12,3 +13,5 @@ export async function GET(req: Request) {
     return fail(err, errorResponse);
   }
 }
+
+export const GET = routeState(handleGet, false);

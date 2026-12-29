@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, WorkspaceLink } from "@/components/WorkspaceKit";
 import Link from "next/link";
 import { Notice } from "@sealquote/ui";
@@ -9,7 +10,7 @@ import { can } from "@sealquote/domain";
 
 export const dynamic = "force-dynamic";
 
-export default async function NewRfqPage() {
+async function NewRfqPage() {
   const state = loadViewState();
   const authenticated = await currentActor();
   const actor = authenticated ?? await pageActor();
@@ -51,4 +52,8 @@ export default async function NewRfqPage() {
       )}
     </div>
   );
+}
+
+export default function NewRfqPageWithState(...args: Parameters<typeof NewRfqPage>) {
+  return withRequestState(false, () => NewRfqPage(...args));
 }

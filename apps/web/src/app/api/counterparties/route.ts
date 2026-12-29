@@ -1,7 +1,8 @@
+import { routeState } from "@/server/request-state";
 import { currentActor, fail, ok, readJson, withState } from "@/server/http";
 import { addCounterparty, errorResponse, getCounterparties, requireActor } from "@/server/service";
 
-export async function GET() {
+async function handleGet() {
   try {
     const state = withState();
     const actor = requireActor(await currentActor());
@@ -11,7 +12,7 @@ export async function GET() {
   }
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const state = withState();
     const actor = requireActor(await currentActor());
@@ -20,3 +21,6 @@ export async function POST(req: Request) {
     return fail(err, errorResponse);
   }
 }
+
+export const GET = routeState(handleGet, false);
+export const POST = routeState(handlePost, true);

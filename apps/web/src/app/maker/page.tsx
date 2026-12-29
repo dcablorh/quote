@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -8,7 +9,7 @@ import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function MakerPage() {
+async function MakerPage() {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   if (actor.role !== "maker") {
@@ -44,4 +45,8 @@ export default async function MakerPage() {
       />
     </div>
   );
+}
+
+export default function MakerPageWithState(...args: Parameters<typeof MakerPage>) {
+  return withRequestState(false, () => MakerPage(...args));
 }

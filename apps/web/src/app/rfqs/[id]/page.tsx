@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, WorkspaceLink } from "@/components/WorkspaceKit";
 import Link from "next/link";
 import { Notice } from "@sealquote/ui";
@@ -9,7 +10,7 @@ import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function RfqPage({ params }: { params: Promise<{ id: string }> }) {
+async function RfqPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const state = loadViewState();
   let content: React.ReactNode;
@@ -34,4 +35,8 @@ export default async function RfqPage({ params }: { params: Promise<{ id: string
       {content}
     </div>
   );
+}
+
+export default function RfqPageWithState(...args: Parameters<typeof RfqPage>) {
+  return withRequestState(false, () => RfqPage(...args));
 }

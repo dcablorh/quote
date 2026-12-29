@@ -1,7 +1,8 @@
+import { routeState } from "@/server/request-state";
 import { currentActor, fail, ok, readJson, withState } from "@/server/http";
 import { advanceClock, errorResponse, requireActor } from "@/server/service";
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   try {
     const state = withState();
     const actor = requireActor(await currentActor());
@@ -11,3 +12,5 @@ export async function POST(req: Request) {
     return fail(err, errorResponse);
   }
 }
+
+export const POST = routeState(handlePost, true);

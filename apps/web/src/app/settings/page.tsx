@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { CopyValue } from "@/components/CopyValue";
 import { Badge, Card, Notice } from "@sealquote/ui";
@@ -10,7 +11,7 @@ import { ASSETS, loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+async function SettingsPage() {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   const counterparties = getCounterparties(state, actor);
@@ -142,4 +143,8 @@ export default async function SettingsPage() {
       </div>
     </div>
   );
+}
+
+export default function SettingsPageWithState(...args: Parameters<typeof SettingsPage>) {
+  return withRequestState(false, () => SettingsPage(...args));
 }

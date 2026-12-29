@@ -1,10 +1,11 @@
+import { routeState } from "@/server/request-state";
 import { NextResponse } from "next/server";
 import { loadState } from "@/server/store";
 import { getActor } from "@/server/service";
 import { SESSION_COOKIE, readJson } from "@/server/http";
 import { cookies } from "next/headers";
 
-export async function GET() {
+async function handleGet() {
   const state = loadState();
   const store = await cookies();
   const actor = getActor(state, store.get(SESSION_COOKIE)?.value);
@@ -22,7 +23,7 @@ export async function GET() {
   });
 }
 
-export async function POST(req: Request) {
+async function handlePost(req: Request) {
   const state = loadState();
   const body = await readJson(req);
   const memberId = typeof body.memberId === "string" ? body.memberId : "";
@@ -40,8 +41,12 @@ export async function POST(req: Request) {
   return res;
 }
 
-export async function DELETE() {
+async function handleDelete() {
   const res = NextResponse.json({ ok: true });
   res.cookies.delete(SESSION_COOKIE);
   return res;
 }
+
+export const GET = routeState(handleGet, false);
+export const POST = routeState(handlePost, true);
+export const DELETE = routeState(handleDelete, true);

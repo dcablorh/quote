@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Card, Notice } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
@@ -7,7 +8,7 @@ import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function CollateralPage() {
+async function CollateralPage() {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   const data = getBalances(state, actor);
@@ -83,4 +84,8 @@ export default async function CollateralPage() {
       </Card>
     </div>
   );
+}
+
+export default function CollateralPageWithState(...args: Parameters<typeof CollateralPage>) {
+  return withRequestState(false, () => CollateralPage(...args));
 }

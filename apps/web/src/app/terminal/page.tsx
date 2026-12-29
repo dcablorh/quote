@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { RfqBlotter } from "@/components/RfqBlotter";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import Link from "next/link";
@@ -13,7 +14,7 @@ import { ledgerNow, loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function TerminalPage({ searchParams }: { searchParams: Promise<{ rfq?: string }> }) {
+async function TerminalPage({ searchParams }: { searchParams: Promise<{ rfq?: string }> }) {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   const rfqs = listRfqSummaries(state, actor);
@@ -100,4 +101,8 @@ export default async function TerminalPage({ searchParams }: { searchParams: Pro
       </section>
     </div>
   );
+}
+
+export default function TerminalPageWithState(...args: Parameters<typeof TerminalPage>) {
+  return withRequestState(false, () => TerminalPage(...args));
 }

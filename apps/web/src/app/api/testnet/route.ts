@@ -1,9 +1,10 @@
+import { routeState } from "@/server/request-state";
 import { ok } from "@/server/http";
 import { SorobanTestnetClient, TESTNET_DEPLOYMENT } from "@sealquote/stellar";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+async function handleGet() {
   const client = new SorobanTestnetClient();
   let rpcHealth: { status: string; latestLedger: number; oldestLedger: number } | { status: "unreachable"; error: string };
   try {
@@ -19,3 +20,5 @@ export async function GET() {
     rpcHealth,
   });
 }
+
+export const GET = routeState(handleGet, false);

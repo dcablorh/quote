@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, SectionLabel, WorkspaceLink } from "@/components/WorkspaceKit";
 import { Badge, Card, Notice } from "@sealquote/ui";
 import { WebhookForm } from "@/components/WebhookForm";
@@ -68,7 +69,7 @@ const PROTOCOL = [
   },
 ];
 
-export default async function DevelopersPage() {
+async function DevelopersPage() {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   const info = getNetworkInfo(state);
@@ -249,4 +250,8 @@ export default async function DevelopersPage() {
       </div>
     </div>
   );
+}
+
+export default function DevelopersPageWithState(...args: Parameters<typeof DevelopersPage>) {
+  return withRequestState(false, () => DevelopersPage(...args));
 }

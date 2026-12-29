@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel, RatioBar } from "@/components/WorkspaceKit";
 import { Badge, Card, Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -11,7 +12,7 @@ import { loadViewState } from "@/server/store";
 
 export const dynamic = "force-dynamic";
 
-export default async function RiskPage() {
+async function RiskPage() {
   const state = loadViewState();
   const actor = requireActor(await pageActor());
   const risk = getRisk(state, actor);
@@ -129,4 +130,8 @@ export default async function RiskPage() {
       </div>
     </div>
   );
+}
+
+export default function RiskPageWithState(...args: Parameters<typeof RiskPage>) {
+  return withRequestState(false, () => RiskPage(...args));
 }

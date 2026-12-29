@@ -1,3 +1,4 @@
+import { routeState } from "@/server/request-state";
 import { currentActor, fail, ok, readJson, withState } from "@/server/http";
 import {
   cancelRfq,
@@ -12,7 +13,7 @@ import {
   settleRfq,
 } from "@/server/service";
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string; action: string }> }) {
+async function handlePost(req: Request, ctx: { params: Promise<{ id: string; action: string }> }) {
   try {
     const { id, action } = await ctx.params;
     const state = withState();
@@ -42,3 +43,5 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; ac
     return fail(err, errorResponse);
   }
 }
+
+export const POST = routeState(handlePost, true);

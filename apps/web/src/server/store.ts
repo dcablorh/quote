@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { emptyLocalState, LocalLedger, type LocalState } from "@sealquote/stellar";
 import type { Role } from "@sealquote/domain";
+import { stateScope } from "./state-scope";
 
 export interface Org {
   id: string;
@@ -91,7 +92,7 @@ export function getLedger(state: AppState): LocalLedger {
   return new LocalLedger(state.ledger, () => ledgerNow(state));
 }
 
-function seed(): AppState {
+export function seed(): AppState {
   const ledgerState = emptyLocalState("local-sim", "local-sim:sealquote-core");
   const ledger = new LocalLedger(ledgerState);
   ledger.ensureAccount({ id: "protocol:fees", orgId: "protocol", name: "Protocol fee account", role: "admin", address: "GFEESACCOUNT" });
@@ -160,6 +161,8 @@ function seed(): AppState {
 }
 
 export function loadState(): AppState {
+  const scope = stateScope.getStore();
+  if (scope) return scope.state;
   if (cache) return cache;
   try {
     if (fs.existsSync(STORE_FILE)) {
@@ -181,6 +184,8 @@ export function loadState(): AppState {
  * A malformed file fails closed here instead of reseeding demo state.
  */
 export function loadViewState(): AppState {
+  const scope = stateScope.getStore();
+  if (scope) return scope.state;
   try {
     return JSON.parse(fs.readFileSync(STORE_FILE, "utf8")) as AppState;
   } catch (error) {
@@ -191,6 +196,13 @@ export function loadViewState(): AppState {
 }
 
 export function saveState(state: AppState): void {
+  const scope = stateScope.getStore();
+  if (scope?.backend === "postgres") {
+    // Written once, by the surrounding transaction, while the row lock is held.
+    scope.state = state;
+    scope.dirty = true;
+    return;
+  }
   cache = state;
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = `${STORE_FILE}.${process.pid}.tmp`;

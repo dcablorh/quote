@@ -1,3 +1,4 @@
+import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Card, Notice } from "@sealquote/ui";
 import { can } from "@sealquote/domain";
@@ -9,7 +10,7 @@ import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default async function AnalyticsPage() {
+async function AnalyticsPage() {
   const state = loadViewState();
   const actor = await pageActor();
   if (!actor) return <Notice tone="warning">Select a demo member to view analytics.</Notice>;
@@ -106,4 +107,8 @@ export default async function AnalyticsPage() {
       </Card>
     </div>
   );
+}
+
+export default function AnalyticsPageWithState(...args: Parameters<typeof AnalyticsPage>) {
+  return withRequestState(false, () => AnalyticsPage(...args));
 }
