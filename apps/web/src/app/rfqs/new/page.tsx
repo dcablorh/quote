@@ -1,8 +1,8 @@
 import { withRequestState } from "@/server/request-state";
 import { WorkspaceHeading, WorkspaceLink } from "@/components/WorkspaceKit";
-import Link from "next/link";
 import { Notice } from "@sealquote/ui";
 import { NewRfqForm } from "@/components/NewRfqForm";
+import { AccessNotice } from "@/components/AccessNotice";
 import { currentActor, pageActor } from "@/server/http";
 import { getOracle, requireActor, getTakerSellExposure } from "@/server/service";
 import { loadViewState } from "@/server/store";
@@ -17,14 +17,7 @@ async function NewRfqPage() {
   if (!actor) return <Notice tone="warning">Select a demo member to continue.</Notice>;
   requireActor(actor);
   if (!can(actor.role, "rfq:create")) {
-    return (
-      <Notice tone="negative">
-        Your role ({actor.role}) cannot create RFQs.{" "}
-        <Link href="/terminal" className="underline">
-          Return to the terminal
-        </Link>
-      </Notice>
-    );
+    return <AccessNotice page="new-request" role={actor.role} />;
   }
   const oracle = getOracle(state);
   const riskFor = (id: string) => {

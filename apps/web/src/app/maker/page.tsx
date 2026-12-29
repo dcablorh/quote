@@ -3,6 +3,7 @@ import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLab
 import { Notice } from "@sealquote/ui";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { MakerConsole } from "@/components/MakerConsole";
+import { AccessNotice } from "@/components/AccessNotice";
 import { pageActor } from "@/server/http";
 import { getRfqDetail, requireActor, visibleRfqs } from "@/server/service";
 import { loadViewState } from "@/server/store";
@@ -14,11 +15,10 @@ async function MakerPage() {
   const actor = requireActor(await pageActor());
   if (actor.role !== "maker") {
     return (
-      <div className="space-y-4">
-        <WorkspaceHeading index="03" section="Liquidity / Makers" title="Maker desk" description="Quote privately, reveal on time and track your participation."/><DecisionPanel title="Choose a market-maker identity." description={`Your active role is ${actor.role}. Switch to a maker member using the selector in the header to see eligible requests. Only eligible makers can commit and reveal quotes.`}><WorkspaceLink href="/terminal">Return to terminal</WorkspaceLink></DecisionPanel>
-      </div>
+      <AccessNotice page="maker" role={actor.role} />
     );
   }
+
   const rfqIds = visibleRfqs(state, actor)
     .filter((r) => r.eligibleMakerIds.includes(actor.accountId))
     .slice()

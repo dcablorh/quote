@@ -25,8 +25,8 @@ async function TerminalPage({ searchParams }: { searchParams: Promise<{ rfq?: st
   if (selectedId) {
     try {
       detail = getRfqDetail(state, actor, selectedId);
-    } catch (e) {
-      detailError = e instanceof Error ? e.message : "Failed to load RFQ";
+    } catch {
+      detailError = "This request couldn't be opened right now. Choose another request or try again.";
     }
   }
   const oracle = getOracle(state);

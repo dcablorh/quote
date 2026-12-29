@@ -7,6 +7,7 @@ import { pageActor } from "@/server/http";
 import { getAnalytics, requireActor } from "@/server/service";
 import { loadViewState } from "@/server/store";
 import Link from "next/link";
+import { AccessNotice } from "@/components/AccessNotice";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ async function AnalyticsPage() {
   const actor = await pageActor();
   if (!actor) return <Notice tone="warning">Select a demo member to view analytics.</Notice>;
   requireActor(actor);
-  if (!can(actor.role, "analytics:read")) return <Notice tone="warning">Execution analytics are available to treasury, operations and risk roles, not maker accounts. <Link href="/maker" className="underline">Go to the maker desk</Link>.</Notice>;
+  if (!can(actor.role, "analytics:read")) return <AccessNotice page="analytics" role={actor.role} />;
   let data;
   try {
     data = getAnalytics(state, actor);
