@@ -44,7 +44,7 @@ const OPEN_GROUPS = [
     fields: [
       ["makers", "Maker addresses, separated by commas"],
       ["collateral", "Maker collateral units", "100"], ["collateralToken", "Collateral token contract", CIRCLE_STELLAR_TESTNET_USDC],
-      ["fee", "Execution fee (bps)", "0"], ["nonReveal", "Non-reveal penalty (bps)", "1000"], ["default", "Default penalty (bps)", "1000"],
+      ["fee", "Execution fee (bps, fixed at zero)", "0"], ["nonReveal", "Non-reveal penalty (bps)", "1000"], ["default", "Default penalty (bps)", "1000"],
     ],
   },
   {
@@ -158,6 +158,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
       switch (action) {
         case "open_rfq":
           validateStandardTestnetAssets(read("sellToken"), read("buyToken"), read("collateralToken"));
+          if (positiveInteger(read("fee"), 32, true) !== 0n) throw new Error("New Testnet RFQs require zero execution fees; a fee withdrawal policy has not been configured.");
           args.push(testnetAddress(wallet), address("sellToken"), address("buyToken"), amount("sellAmount"), amount("minimum"),
             amount("collateral"), address("collateralToken"), u("commitSeconds", "u64"), u("revealSeconds", "u64"),
             u("graceSeconds", "u64"), u("fee", "u32", true), u("nonReveal", "u32", true), u("default", "u32", true),
@@ -194,7 +195,9 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
           break;
         case "settle":
           if (current?.winner !== wallet) throw new Error("Connect the winning maker's wallet to settle.");
-          transfer = `Send ${current.winner_receive} base units of ${current.buy_token} to the auction contract for payout to ${current.taker}. Receive ${current.sell_amount} base units of ${current.sell_token} plus your collateral refund.`;
+          const recordedFee = (current.winner_receive * BigInt(current.fee_bps)) / 10_000n;
+          transfer = `Send ${current.winner_receive} base units of ${current.buy_token}; ${current.winner_receive-recordedFee} net goes to ${current.taker}. Receive ${current.sell_amount} base units of ${current.sell_token} plus your collateral refund.`;
+          if (recordedFee > 0n) transfer += ` Historical RFQ: ${recordedFee} base units of the buy token are retained by this contract; this version has no fee withdrawal method.`;
           break;
         case "expire_default":
           if (!current?.winner) throw new Error("The RFQ has no recorded winner.");
@@ -243,10 +246,10 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
               <fieldset key={title} className="min-w-0 rounded-xl border border-[var(--border)] p-4 sm:col-span-2 sm:p-5">
                 <legend className="px-2 font-semibold">{title}</legend>
                 {title === "Trade terms" && <p className="mb-3 text-sm text-[var(--muted)]">New requests standardize on XLM and official Circle Testnet USDC. Reverse the two contract IDs for the opposite direction. On this page, enter whole numbers in the smallest units: 10,000,000 means 1 token, and 1 means 0.0000001 token. This differs from the main demo form, where you enter normal token amounts. Earlier requests keep the tokens they originally used.</p>}
-                {title === "Makers and collateral" && <p className="mb-3 text-sm text-[var(--muted)]">Official Circle Testnet USDC collateral. Each wallet holding USDC needs its issuer trustline: <span className="break-all mono">{CIRCLE_STELLAR_TESTNET_USDC_ISSUER}</span>.</p>}
+                {title === "Makers and collateral" && <p className="mb-3 text-sm text-[var(--muted)]">Official Circle Testnet USDC collateral; new auctions have zero execution fees until the recipient and withdrawal policy is defined. Each wallet holding USDC needs its issuer trustline: <span className="break-all mono">{CIRCLE_STELLAR_TESTNET_USDC_ISSUER}</span>.</p>}
                 <div className="grid gap-4 sm:grid-cols-2">
                   {fields.map(([name, label, value]) => (
-                    <label key={name} className="grid min-w-0 gap-2">{label}<Input name={name} defaultValue={value} required /></label>
+                    <label key={name} className="grid min-w-0 gap-2">{label}<Input name={name} defaultValue={value} readOnly={name === "fee"} required /></label>
                   ))}
                 </div>
               </fieldset>
@@ -281,6 +284,8 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
           {rfq && <dl className="grid gap-2 text-sm">
             {([["Sell asset", rfq.sell_token], ["Buy asset", rfq.buy_token], ["Collateral asset", rfq.collateral_token]] as const).map(([label, address]) => <div key={label}><dt className="text-[var(--muted)]">{label} · {testnetAssetName(address)}</dt><dd className="break-all mono">{address}</dd></div>)}
             <div>Stored status · {["Open", "Finalized", "Settled", "Expired", "Defaulted", "Closed"][rfq.status] ?? rfq.status}</div>
+            <div>Recorded execution fee · {rfq.fee_bps} bps</div>
+            {rfq.fee_bps > 0 && <p className="text-[var(--muted)]">Historical nonzero execution fees remain part of this request. This deployed contract retains the fee and has no fee withdrawal method.</p>}
             <div>Minimum receive · {String(rfq.min_receive)} base units</div>
             {([["Commit closes", rfq.commit_end], ["Reveal closes", rfq.reveal_end], ["Grace ends", rfq.grace_end]] as const).map(([label, timestamp]) =>
               <div key={label}><dt className="text-[var(--muted)]">{label}</dt><dd>{new Date(Number(timestamp) * 1000).toISOString()}</dd></div>

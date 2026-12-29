@@ -2,6 +2,7 @@ import {
   Account, Address, BASE_FEE, Contract, Networks, StrKey, Transaction,
   TransactionBuilder, nativeToScVal, rpc, scValToNative, type xdr,
 } from "@stellar/stellar-sdk";
+import { validateStandardTestnetAssets } from "./testnet-assets";
 
 export const TESTNET_PASSPHRASE = Networks.TESTNET;
 const endpoint = "https://soroban-testnet.stellar.org";
@@ -28,8 +29,21 @@ export async function readTestnetRfq(contractId: string, rfqId: bigint) {
     taker: string; sell_token: string; buy_token: string; collateral_token: string;
     sell_amount: bigint; min_receive: bigint; maker_collateral: bigint; eligible_makers: string[];
     commit_end: bigint; reveal_end: bigint; grace_end: bigint;
-    oracle: string; winner: string | null; winner_receive: bigint; status: number;
+    oracle: string; winner: string | null; winner_receive: bigint; status: number; fee_bps: number;
   };
+}
+
+/** The deployed contract retains nonzero execution fees but has no fee recipient or claim method.
+ * Restrict new application SDK calls without changing recorded historic RFQ terms or settlement paths. */
+export function validateTestnetCallPolicy(method: string, args: xdr.ScVal[]) {
+  if (method !== "open_rfq") return;
+  if (args.length !== 18 || args[11]?.type !== "scvU32") {
+    throw new Error("The new Testnet RFQ execution fee field is missing or invalid.");
+  }
+  if (scValToNative(args[11]) !== 0) {
+    throw new Error("New Testnet RFQs require a zero execution fee until a fee recipient and withdrawal policy is approved.");
+  }
+  validateStandardTestnetAssets(String(scValToNative(args[2])), String(scValToNative(args[3])), String(scValToNative(args[7])));
 }
 
 export async function prepareTestnetCall(
@@ -38,6 +52,7 @@ export async function prepareTestnetCall(
   if (!StrKey.isValidEd25519PublicKey(source) || !StrKey.isValidContract(contractId)) {
     throw new Error("A valid Testnet wallet and Soroban contract ID are required.");
   }
+  validateTestnetCallPolicy(method, args);
   const network = await rpcServer.getNetwork();
   if (network.passphrase !== Networks.TESTNET || Number(network.protocolVersion) < 30) {
     throw new Error("The RPC endpoint must be Stellar Testnet running Protocol 30 or newer.");
