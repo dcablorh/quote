@@ -10,6 +10,12 @@ const assets = [
 const base = initialRfqDraft(makers);
 const check = (changes: Partial<Draft>) => validateRfqDraft({ ...base, ...changes }, assets, makers);
 describe("RFQ review guard", () => {
+  it("gives one person five minutes for each manual bidding and reveal step", () => {
+    expect(base.commitWindowSeconds).toBe("300");
+    expect(base.revealWindowSeconds).toBe("300");
+    expect(base.graceWindowSeconds).toBe("300");
+    expect(check({}).ticket?.commitWindowSeconds).toBe(300);
+  });
   it("converts valid fields to exact shared schema values", () => {
     const result = check({ sellAmount: "1.1234567", commitWindowSeconds: "30", revealWindowSeconds: "3600", graceWindowSeconds: "10", feeBps: "500", oracleMaxAgeSeconds: "3600", oracleMaxDeviationBps: "5000", nonRevealPenaltyBps: "5000", winnerDefaultPenaltyBps: "0" });
     expect(result.errors).toEqual({});

@@ -61,6 +61,9 @@ export function SimControls({ isLocalSim, offsetSeconds }: { isLocalSim: boolean
         <Button onClick={() => advance(180)} loading={busy === "advance-180"} disabled={busy !== null}>
           +3m
         </Button>
+        <Button onClick={() => advance(300)} loading={busy === "advance-300"} disabled={busy !== null}>
+          +5m
+        </Button>
         <Button variant="danger" onClick={reset} loading={busy === "reset"} disabled={busy !== null}>
           Reset demo
         </Button>

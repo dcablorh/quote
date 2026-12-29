@@ -20,7 +20,7 @@ export function initialRfqDraft(makers: MakerOption[]): Draft {
   return {
     sellAssetId: "native", buyAssetId: "USDC:LOCALSIM", sellAmount: "1000", minReceive: "990",
     eligibleMakerIds: makers.slice(0, 3).map((maker) => maker.accountId),
-    commitWindowSeconds: "60", revealWindowSeconds: "60", graceWindowSeconds: "120",
+    commitWindowSeconds: "300", revealWindowSeconds: "300", graceWindowSeconds: "300",
     makerCollateral: "100", makerCollateralAssetId: "USDC:LOCALSIM",
     nonRevealPenaltyBps: "500", winnerDefaultPenaltyBps: "1000", feeBps: "10",
     oracleMaxAgeSeconds: "300", oracleMaxDeviationBps: "150",

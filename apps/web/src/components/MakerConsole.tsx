@@ -8,7 +8,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Notice, StatusBadge } fr
 import { assetLabel, countdown, formatUnits, shortHash, utc } from "@/lib/format";
 import type { RfqDetail } from "@/lib/types";
 
-import { storageKey, submitWithReceipt, validMakerAmount, type LocalReceipt } from "@/lib/maker-receipt";
+import { isRecordedReceipt, storageKey, submitWithReceipt, validMakerAmount, type LocalReceipt } from "@/lib/maker-receipt";
 
 function saveBackup(receipt:LocalReceipt){
   const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:"application/json"}));
@@ -188,6 +188,10 @@ function MakerRfqCard({
           body: JSON.stringify({ commitment: commitmentStr, receiptRef: `receipt:${rfq.id}:${accountId}` }),
         });
         const data = await res.json();
+        if (res.status === 409) {
+          const check = await fetch(`/api/rfqs/${rfq.id}`, { cache: "no-store" });
+          if (check.ok && isRecordedReceipt(nextReceipt, await check.json())) return;
+        }
         if (!res.ok) throw new Error(data?.error?.message ?? "commit failed");
       }, () => onReceipt(nextReceipt));
       const receiptLock = storageKey(rfq.id, accountId);

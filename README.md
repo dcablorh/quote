@@ -6,9 +6,9 @@ The business says what it wants to sell, reviews and confirms the terms, and loc
 
 You can try the website at [SealQuote](https://sealquote-one.vercel.app/terminal).
 
-## Try it in two minutes (no wallet needed)
+## Try it without a wallet
 
-The website has its own pretend records, labelled `LOCAL-SIM · simulated`, so you can play every role in one browser.
+The website has its own pretend records, labelled `LOCAL-SIM · simulated`, so you can play every role in one browser. The money called **USDC (sim)** in this demo is pretend money. It is not Circle's USDC and has no value.
 
 Open [the website](https://sealquote-one.vercel.app/terminal), or run it on your own computer:
 
@@ -22,6 +22,8 @@ pnpm --filter @sealquote/web start     # open http://localhost:3100/terminal
 2. Open **New RFQ** (the button to request prices). Check the terms, then confirm to lock the pretend money.
 3. Switch to each of the three dealers and send a hidden offer on the **Maker desk**.
 4. Wait for bidding to close, or move the pretend clock forward. Show each dealer's offer, choose the winner and complete the trade.
+
+New requests in the pretend demo give dealers 5 minutes to send offers, 5 minutes to show them, and 5 minutes to finish the trade. This gives one person enough time to switch between three dealers. You can choose a different time for sending and showing offers on the request form, from 30 seconds up to 1 hour. To skip the wait, use **+5m** in the pretend clock controls on the **Terminal** page. Moving that clock forward affects every open trade in the same demo, so don't do it while other people are using it. Requests already opened keep their original times.
 
 The full walkthrough is in `docs/DEMO.md`. A separate clickable story of the same flow is in `docs/SealQuote.html`.
 
@@ -61,6 +63,18 @@ The program that runs the rules (`contracts/sealquote/src/lib.rs`) is built and 
 
 After the deposits were returned, the program held no money. The business received `10.1` in test money and the winning dealer received `9.9`. Full notes are in `docs/STELLAR_2026.md`. The original file recording this run stays on the computer that ran it at `.data/testnet-demo-verified.jsonl`; it is not saved in this code collection.
 
+## Newer test on Stellar with Circle's practice USDC
+
+Only the separate **/testnet** page uses Circle's practice USDC on Stellar's test network. New requests there trade XLM for this practice USDC, in either direction, and dealers put up the same practice USDC as a deposit. It is still only practice money. The main website demo described above remains a simulation.
+
+- Circle's official list of addresses: [USDC addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses).
+- Who issues the test money: `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`.
+- Practice USDC program: [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA).
+
+On 29 December 2026, a separate script completed [one trade of 1 XLM for 1.01 practice USDC](https://stellar.expert/explorer/testnet/tx/5ac7148d047b5c31a01510e75f0d972aabe6f7d336acbef7ab2a1fea553613fe), and the [losing dealer got their deposit back](https://stellar.expert/explorer/testnet/tx/357d90c31536da30f6c62e6a07d81e92b8949d6db1363b2c75214750cfe4be1b). Another request received no offers, and [the business got its 0.25 XLM back](https://stellar.expert/explorer/testnet/tx/d8a38d07e3df733e1655c4abcfbc16c1a1198ff87e5565fd44f3f736a41e741d). Checking transactions through a browser wallet was not part of that test. The earlier run above used a different test token.
+
+Only the form on the test-network page limits new requests to these two tokens. The program on Stellar itself did not change and still allows other tokens if someone calls it another way. Older trades keep the money they originally used. See [the full record](docs/CIRCLE_TESTNET_ASSET.md).
+
 ## What is in each folder
 
 - `contracts/sealquote/`: the program on Stellar that enforces the rules.
@@ -76,14 +90,16 @@ After the deposits were returned, the program held no money. The business receiv
 ```bash
 pnpm install
 pnpm --filter @sealquote/domain test     # 31 tests
-pnpm --filter @sealquote/stellar test    # 21 tests
+pnpm --filter @sealquote/stellar test    # 24 tests
 pnpm --filter @sealquote/worker test     # 4 tests
-pnpm --filter @sealquote/web test        # 36 tests
+pnpm --filter @sealquote/web test        # 52 tests with a shared test database
 pnpm --filter @sealquote/web build
 SEALQUOTE_DATA_DIR=/tmp/sealquote-test-data pnpm --filter @sealquote/web start   # leave running on port 3100
-pnpm --filter @sealquote/e2e test        # 13 tests against the running website
+pnpm --filter @sealquote/e2e test        # 14 tests against the running website
 node scripts/lint.mjs
 ```
+
+The shared database tests run only when `SEALQUOTE_TEST_DATABASE_URL` points to a separate test database. Those tests delete the saved data in that database.
 
 The last group of tests resets the demo data on the website it runs against. Run it only against a separate local copy, never the shared website.
 
@@ -104,6 +120,6 @@ stellar contract build
 - **Pausing is partly automatic.** If the reference price is missing or too old, or the winning offer is too far from that price, the app refuses to complete the trade and counts it as paused on the **Risk** screen. There is no button for an admin to stop all trading by hand. The **Risk** screen shows the business's locked selling money separately from each dealer's deposits; only the selling money counts toward the business's limit. Rules that require a second person's approval above a certain amount are not built.
 - **The two versions check the lowest acceptable offer differently.** In the website demo, an offer can win if it meets the business's minimum before the fee is taken off. On the Stellar test network, the offer must still meet that minimum after the fee. In both versions, the fee is taken from the winning offer.
 - **Offers stop being hidden when they are shown.** The app does not promise permanent privacy. The person running the website controls its saved data, so visitors have to trust that person to run it correctly.
-- **The browser saves some information without locking it.** The secret codes that open each offer are kept unprotected in the browser. You can download a backup copy. An unfinished request form is saved in the current browser tab, separately for each demo person, until you send it or discard it.
+- **The browser saves some information without locking it.** Before sending a hidden offer, the browser saves that dealer's offer and secret code, unprotected. If the website's answer gets lost, the dealer can send the same saved offer again. The website does not receive the offer or its secret code until the dealer shows it, and the server lets each demo dealer send or show only their own offers. Because demo sign-ins have no password, anyone who chooses that dealer acts as that dealer. People using the same browser share its saved information, even when they switch demo people. You can download a backup copy. An unfinished request form is saved in the current browser tab, separately for each demo person, until you send it or discard it.
 - **Not built yet:** approvals by another person on your behalf, approvals designed to resist future quantum computers, recording times to fractions of a second, automatic keeping of stored data, sending signed messages to other apps, and automated tests that click through the website.
 - **Not for real money.** Use only the test network and the pretend demo. Nobody independent has checked this app for use with real money.

@@ -37,6 +37,7 @@ async function MakerPage() {
       <AutoRefresh intervalMs={6000} />
       <WorkspaceHeading index="03" section="Liquidity / Makers" title="Maker desk" description={`${actor.member.name} · Commit a sealed quote in the commit window and reveal it after close. Keep a local backup of your salt.`} action={<WorkspaceLink href="/terminal">View request book</WorkspaceLink>}/><MetricStrip items={[{label:"Eligible requests",value:details.length},{label:"Ready to commit",value:details.filter(r=>r.actions.canCommit).length},{label:"Ready to reveal",value:details.filter(r=>r.actions.canReveal).length}]}/>
       <MakerConsole
+        key={actor.accountId}
         rfqs={details}
         accountId={actor.accountId}
         makerName={actor.member.name}

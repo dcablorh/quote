@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { submitWithReceipt, storageKey, validMakerAmount, type LocalReceipt } from "../maker-receipt";
+import { isRecordedReceipt, submitWithReceipt, storageKey, validMakerAmount, type LocalReceipt } from "../maker-receipt";
 const receipt: LocalReceipt = {rfqId:"rfq_qa",makerId:"maker_qa",salt:"0x123",receiveAmount:"1.01",commitment:"0x1234",createdAt:123};
 describe("maker private receipt safety", () => {
   it("enables commitment only for a positive exact seven-decimal token amount", () => {
@@ -31,5 +31,16 @@ describe("maker private receipt safety", () => {
     const storage = {getItem:(key:string)=>map.get(key)??null,setItem:(key:string,value:string)=>{map.set(key,value);}};
     await expect(submitWithReceipt(storage,receipt,async()=>{throw Error("response lost");},()=>{})).rejects.toThrow();
     expect(JSON.parse(map.get(storageKey(receipt.rfqId,receipt.makerId))??"null")).toEqual(receipt);
+  });
+});
+
+describe("retrying a saved maker receipt", () => {
+  it("recognizes only the same dealer receipt that the server recorded", () => {
+    const detail={id:receipt.rfqId,commits:[{makerId:receipt.makerId,commitment:receipt.commitment}]};
+    expect(isRecordedReceipt(receipt,detail)).toBe(true);
+    expect(isRecordedReceipt(receipt,{...detail,id:"rfq_other"})).toBe(false);
+    expect(isRecordedReceipt(receipt,{...detail,commits:[{makerId:"maker_other",commitment:receipt.commitment}]})).toBe(false);
+    expect(isRecordedReceipt(receipt,{...detail,commits:[{makerId:receipt.makerId,commitment:"0x999"}]})).toBe(false);
+    expect(isRecordedReceipt(receipt,null)).toBe(false);
   });
 });

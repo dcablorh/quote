@@ -33,6 +33,14 @@ export async function submitWithReceipt(storage: ReceiptStorage, receipt: LocalR
   await submit();
 }
 
+export function isRecordedReceipt(
+  receipt: LocalReceipt,
+  detail: { id?: string; commits?: { makerId: string; commitment: string }[] } | null,
+): boolean {
+  if (!detail || detail.id !== receipt.rfqId || !Array.isArray(detail.commits)) return false;
+  return detail.commits.some((c) => c.makerId === receipt.makerId && c.commitment === receipt.commitment);
+}
+
 export function validMakerAmount(value: string) {
   try {
     if (!/^\d+(\.\d{1,7})?$/.test(value)) return false;

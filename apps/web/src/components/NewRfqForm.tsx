@@ -269,7 +269,7 @@ export function NewRfqForm({ makers, assets, referencePrice, draftScope, session
 
           <Card title="03 · Windows, collateral and penalties" className="sq-ticket-card">
             <div className="sq-ticket-field-group"><h3>Time windows</h3><div className="sq-ticket-fields">
-              <Field label="Commit window (s)" hint="30–3600 whole seconds" error={fieldErrors.commitWindowSeconds}>
+              <Field label="Commit window (s)" hint="30–3600 whole seconds. The default is 5 minutes, so one person can switch between dealers." error={fieldErrors.commitWindowSeconds}>
                 <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", e.target.value)} />
               </Field>
               <Field label="Reveal window (s)" hint="30–3600 whole seconds" error={fieldErrors.revealWindowSeconds}>

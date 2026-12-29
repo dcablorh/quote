@@ -11,8 +11,8 @@ events, not Stellar transactions.
 
 1. **The business opens a request.** Sign in as `Dana Okafor — Meridian Treasury
    (trader)`, open **New RFQ**, and keep the default XLM → USDC ticket: sell
-   `1000` XLM, minimum receive `990` USDC, all three dealers allowed, 60s / 60s
-   / 120s windows, `100` USDC dealer deposit, 5% penalty for not opening an
+   `1000` XLM, minimum receive `990` pretend USDC, all three dealers allowed, 300s / 300s
+   / 300s windows, `100` USDC dealer deposit, 5% penalty for not opening an
    offer, 10% penalty for failing to settle, 0.10% fee. Open it. The **Collateral**
    page now shows `1000` XLM locked.
 2. **Three dealers seal offers.** Switch to `Alex Chen — Northwind`, open the
@@ -21,11 +21,11 @@ events, not Stellar transactions.
    `1000.5`. Switch to `Cole Mensah — Cobalt` and seal `999`. The terminal
    table shows only fingerprints, never prices.
 3. **Close the sealing window.** In **Terminal → Simulation controls** press
-   **+60s**. The request moves to the `REVEAL` step.
+   **+5m**. The request moves to the `REVEAL` step.
 4. **Open the seals, with one cheat caught.** Alex opens `1001` from his saved
    backup. Hana opens `1000.5`. Cole types `998` instead of his real `999`, so
    the app rejects it as `COMMITMENT_MISMATCH` and marks him `invalid reveal`.
-5. **Pick the winner.** Press **+60s**, then as Dana press **Finalize
+5. **Pick the winner.** Press **+5m**, then as Dana press **Finalize
    auction**. Northwind wins with `1001`. Cole loses 5 USDC of his deposit to
    the treasury and gets the rest back. Hana gets her full deposit back.
 6. **Settle both sides at once.** Press **Settle atomically** and confirm. The
@@ -39,9 +39,11 @@ events, not Stellar transactions.
    settled trade and its price improvement.
 
 The same flow is covered by automated tests in `tests/e2e/api.test.ts`
-(12 tests): sealing, bad reveal rejection, deterministic winner, all-or-nothing
+(14 tests): sealing, bad reveal rejection, deterministic winner, all-or-nothing
 settlement, repeat settlement refused, timeout refund, wrong-role refusal and
 duplicate-request protection.
+
+The USDC in the browser demo above is pretend money. The later test using Circle's practice USDC on Stellar is recorded in [CIRCLE_TESTNET_ASSET.md](CIRCLE_TESTNET_ASSET.md).
 
 ## 2. Real test network run (already done)
 
