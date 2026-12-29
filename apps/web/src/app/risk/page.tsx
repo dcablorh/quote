@@ -48,23 +48,24 @@ export default async function RiskPage() {
         <div className="lg:col-span-2"><DecisionPanel title="No reference means no settlement." description="The oracle guard can prevent settlement when the reference is stale or a revealed quote deviates beyond the auction's allowed limit. Expiry and refund paths remain available under the existing rules."><WorkspaceLink href="/terminal">Review requests</WorkspaceLink></DecisionPanel></div>
       </div>
 
-      <SectionLabel number="01" title="Exposure by asset" description="Each asset has its own limit. The progress bar is a visual guide; exact utilization remains visible."/><Card title="Exposure">
+      <SectionLabel number="01" title="Exposure by asset" description="The configured limit applies to taker sell reserves, matching the request creation guard. Maker collateral is tracked separately."/><Card title="Exposure">
         <div className="overflow-x-auto" role="region" aria-label="Exposure table" tabIndex={0}>
-          <table className="w-full min-w-[620px] border-collapse text-sm">
-            <caption className="sr-only">Locked exposure by organization and asset</caption>
+          <table className="w-full min-w-[760px] border-collapse text-sm">
+            <caption className="sr-only">Locked taker reserves and maker collateral by organization and asset</caption>
             <thead>
               <tr className="border-b border-[var(--border)] text-left text-[13px] text-[var(--muted)]">
                 <th scope="col" className="py-2 pr-3">Organization</th>
                 <th scope="col" className="py-2 pr-3">Asset</th>
-                <th scope="col" className="py-2 pr-3 text-right">Locked exposure</th>
-                <th scope="col" className="py-2 pr-3 text-right">Limit</th>
+                <th scope="col" className="py-2 pr-3 text-right">Taker sell locked</th>
+                <th scope="col" className="py-2 pr-3 text-right">Maker collateral locked</th>
+                <th scope="col" className="py-2 pr-3 text-right">Taker sell limit</th>
                 <th scope="col" className="py-2">Utilization</th>
               </tr>
             </thead>
             <tbody>
               {risk.exposure.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-3 text-sm text-[var(--muted)]">
+                  <td colSpan={6} className="py-3 text-sm text-[var(--muted)]">
                     No locked exposure yet.
                   </td>
                 </tr>
@@ -74,7 +75,8 @@ export default async function RiskPage() {
                     <td className="py-2 pr-3">{state.orgs.find((o) => o.id === e.orgId)?.name ?? e.orgId}</td>
                     <td className="py-2 pr-3">{assetLabel(e.assetId)}</td>
                     <td className="num py-2 pr-3 text-right">{formatUnits(e.locked)}</td>
-                    <td className="num py-2 pr-3 text-right">{e.limit ? formatUnits(e.limit) : "—"}</td>
+                    <td className="num py-2 pr-3 text-right">{formatUnits(e.makerCollateralLocked)}</td>
+                    <td className="num py-2 pr-3 text-right">{formatUnits(e.limitBaseUnits)}</td>
                     <td className="num py-2">
                       {e.utilisationBps !== null ? (
                         <RatioBar value={e.utilisationBps} label={`Utilization ${bpsToPct(e.utilisationBps)}`}/>

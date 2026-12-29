@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge, Button, Select } from "@sealquote/ui";
+import { can, type Role, type Permission } from "@sealquote/domain";
 import { SealMark } from "./SealMark";
 
 interface ActorInfo {
   memberId: string;
   name: string;
-  role: string;
+  role: Role;
   orgId: string;
   title: string;
 }
@@ -36,13 +37,13 @@ function NavIcon({ path }: { path: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={ICON_PATHS[path]} /></svg>;
 }
 
-const NAV = [
+const NAV: {href:string;label:string;permission?:Permission}[] = [
   { href: "/terminal", label: "Terminal" },
-  { href: "/rfqs/new", label: "New RFQ" },
-  { href: "/maker", label: "Maker desk" },
+  { href: "/rfqs/new", label: "New RFQ", permission: "rfq:create" },
+  { href: "/maker", label: "Maker desk", permission: "rfq:commit" },
   { href: "/collateral", label: "Collateral" },
   { href: "/risk", label: "Risk" },
-  { href: "/analytics", label: "Analytics" },
+  { href: "/analytics", label: "Analytics", permission: "analytics:read" },
   { href: "/settings", label: "Settings" },
   { href: "/developers", label: "Developers" },
   { href: "/testnet", label: "Testnet console" },
@@ -112,6 +113,9 @@ export function AppShell({
         body: JSON.stringify({ memberId }),
       });
       if (!result.ok) throw new Error("Switch failed");
+      // Other tabs share this demo session cookie. Notify them immediately so stale
+      // actor UI cannot be mistaken for the newly selected role.
+      try { localStorage.setItem("sealquote:session-change", `${memberId}:${Date.now()}`); } catch {}
       window.location.reload();
     } catch {
       setMemberError("Could not switch demo members. Try again.");
@@ -119,11 +123,19 @@ export function AppShell({
     }
   }
 
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === "sealquote:session-change" && !["/testnet", "/"].includes(window.location.pathname)) window.location.reload();
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   if (pathname === "/") return <>{children}</>;
 
   const nav = (
     <nav aria-label="Primary" className="flex flex-col gap-1">
-      {NAV.map((item) => {
+      {NAV.filter((item) => !item.permission || Boolean(actor && can(actor.role, item.permission))).map((item) => {
         const active = pathname === item.href || (item.href === "/terminal" && Boolean(pathname?.startsWith("/rfqs/")) && pathname!=="/rfqs/new") || (item.href !== "/terminal" && pathname?.startsWith(`${item.href}/`));
         const group=item.href==="/terminal"?"Trading desk":item.href==="/collateral"?"Operations":item.href==="/developers"?"Protocol":null;
         return (

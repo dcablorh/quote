@@ -1,89 +1,122 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Card, Field, Input, Notice, Select } from "@sealquote/ui";
 import { assetLabel, formatUnits } from "@/lib/format";
-import { parseAmount } from "@sealquote/domain";
+import { parseAmount, type RfqTicket } from "@sealquote/domain";
+import { initialRfqDraft, restoreRfqDraft, validateRfqDraft, type Draft, type AssetOption, type MakerOption } from "@/lib/rfq-draft";
+export type { AssetOption, MakerOption } from "@/lib/rfq-draft";
 import { ConfirmDialog } from "./ConfirmDialog";
 
-export interface MakerOption {
-  accountId: string;
-  name: string;
-  orgName: string;
-}
+type SavedReview = { payload: string; key: string };
+const newSubmissionKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()));
 
-export interface AssetOption {
-  id: string;
-  label: string;
-  balance: string;
-}
-
-interface Draft {
-  sellAssetId: string;
-  buyAssetId: string;
-  sellAmount: string;
-  minReceive: string;
-  eligibleMakerIds: string[];
-  commitWindowSeconds: number;
-  revealWindowSeconds: number;
-  graceWindowSeconds: number;
-  makerCollateral: string;
-  makerCollateralAssetId: string;
-  nonRevealPenaltyBps: number;
-  winnerDefaultPenaltyBps: number;
-  feeBps: number;
-  oracleMaxAgeSeconds: number;
-  oracleMaxDeviationBps: number;
-}
-
-const preset = (seconds: number) => seconds;
-
-export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOption[]; assets: AssetOption[]; referencePrice: string }) {
+export function NewRfqForm({ makers, assets, referencePrice, draftScope, sessionReady, actorId }: {
+  makers: MakerOption[]; assets: AssetOption[]; referencePrice: string; draftScope: string; sessionReady: boolean; actorId: string;
+}) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>({
-    sellAssetId: "native",
-    buyAssetId: "USDC:LOCALSIM",
-    sellAmount: "1000",
-    minReceive: "990",
-    eligibleMakerIds: makers.slice(0, 3).map((m) => m.accountId),
-    commitWindowSeconds: 60,
-    revealWindowSeconds: 60,
-    graceWindowSeconds: 120,
-    makerCollateral: "100",
-    makerCollateralAssetId: "USDC:LOCALSIM",
-    nonRevealPenaltyBps: 500,
-    winnerDefaultPenaltyBps: 1000,
-    feeBps: 10,
-    oracleMaxAgeSeconds: 300,
-    oracleMaxDeviationBps: 150,
-  });
+  const [draft, setDraft] = useState<Draft>(() => initialRfqDraft(makers));
+  const draftRef = useRef(draft);
   const [busy, setBusy] = useState(false);
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState<RfqTicket | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const idempotencyKey = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now())), []);
+  const [storageState, setStorageState] = useState<"loading" | "ready" | "saved" | "restored" | "unavailable">("loading");
+  const storageKey = `sealquote:rfq-draft:v1:${draftScope}`;
+  const submission = useRef<SavedReview | null>(null);
+  const changed = useRef(false);
+  const storageReady = useRef(false);
 
-  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
-    setDraft((d) => ({ ...d, [key]: value }));
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(storageKey);
+      if (raw) {
+        const saved = JSON.parse(raw);
+        const restored = restoreRfqDraft(saved?.draft, initialRfqDraft(makers));
+        if (restored) {
+          draftRef.current = restored;
+          setDraft(restored);
+          if (typeof saved?.submission?.payload === "string" && typeof saved?.submission?.key === "string" &&
+              saved.submission.key.length <= 128) submission.current = saved.submission;
+          changed.current = true;
+          setStorageState("restored");
+        } else {
+          sessionStorage.removeItem(storageKey);
+          setStorageState("ready");
+        }
+      } else setStorageState("ready");
+      storageReady.current = true;
+    } catch {
+      storageReady.current = false;
+      setStorageState("unavailable");
+    }
+  // This form is keyed by member/org/network/session; never load a different member's draft.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  function persist(next: Draft) {
+    if (!storageReady.current) return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify({ draft: next, submission: submission.current }));
+      setStorageState("saved");
+    } catch {
+      storageReady.current = false;
+      setStorageState("unavailable");
+    }
   }
 
-  function validate(): boolean {
-    const errs: Record<string, string> = {};
-    try { parseAmount(draft.sellAmount); } catch { errs.sellAmount = "Enter a positive amount with at most 7 decimals."; }
-    try { parseAmount(draft.minReceive); } catch { errs.minReceive = "Enter a positive minimum receive with at most 7 decimals."; }
-    try { parseAmount(draft.makerCollateral); } catch { errs.makerCollateral = "Enter positive maker collateral."; }
-    if (draft.sellAssetId === draft.buyAssetId) errs.buyAssetId = "Buy asset must differ from sell asset.";
-    if (draft.eligibleMakerIds.length === 0 || draft.eligibleMakerIds.length > 10) errs.makers = "Select one to ten eligible makers.";
-    if (draft.commitWindowSeconds < 30) errs.commitWindowSeconds = "Commit window must be at least 30 seconds.";
-    if (draft.revealWindowSeconds < 30) errs.revealWindowSeconds = "Reveal window must be at least 30 seconds.";
-    if (draft.graceWindowSeconds < 10) errs.graceWindowSeconds = "Grace window must be at least 10 seconds.";
-    setFieldErrors(errs);
-    return Object.keys(errs).length === 0;
+  useEffect(() => {
+    function beforeUnload(event: BeforeUnloadEvent) {
+      if (changed.current && !storageReady.current) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    }
+    // Next Link navigation normally preserves the draft; if storage is blocked,
+    // warn on a deliberate navigation away instead of silently discarding it.
+    function beforeLink(event: MouseEvent) {
+      if (storageReady.current || !changed.current || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (link && (!link.target || link.target === "_self") && new URL(link.href, location.href).pathname !== location.pathname &&
+          !window.confirm("This browser cannot save the draft. Leave this request and lose your changes?")) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", beforeLink, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", beforeLink, true);
+    };
+  }, []);
+
+  function set<K extends keyof Draft>(key: K, value: Draft[K]) {
+    const next = { ...draftRef.current, [key]: value };
+    draftRef.current = next;
+    changed.current = true;
+    setDraft(next);
+    setFieldErrors((errors) => ({ ...errors, [key === "eligibleMakerIds" ? "makers" : key]: "" }));
+    persist(next);
+  }
+
+  function discardDraft() {
+    const reset = initialRfqDraft(makers);
+    try {
+      sessionStorage.removeItem(storageKey);
+      if (storageReady.current) setStorageState("ready");
+    } catch { storageReady.current = false; setStorageState("unavailable"); }
+    changed.current = false;
+    submission.current = null;
+    draftRef.current = reset;
+    setDraft(reset);
+    setFieldErrors({});
+    setError(null);
   }
 
   const sellAsset = assets.find((a) => a.id === draft.sellAssetId);
-  const feePreview = /^\d+(\.\d{1,7})?$/.test(draft.minReceive)
+  const feePreview = /^\d+(\.\d{1,7})?$/.test(draft.minReceive) && /^\d+$/.test(draft.feeBps) && Number(draft.feeBps) <= 500
     ? (() => {
         try {
           const units = parseAmount(draft.minReceive);
@@ -93,7 +126,16 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
         }
       })()
     : "—";
-  const totalLockSeconds = draft.commitWindowSeconds + draft.revealWindowSeconds + draft.graceWindowSeconds;
+  const netPreview = feePreview !== "—"
+    ? (() => {
+        try {
+          const units = parseAmount(draft.minReceive);
+          return formatUnits(units - ((units * BigInt(draft.feeBps)) / 10000n));
+        } catch { return "—"; }
+      })()
+    : "—";
+  const totalLockSeconds = [draft.commitWindowSeconds, draft.revealWindowSeconds, draft.graceWindowSeconds].every((value) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)))
+    ? Number(draft.commitWindowSeconds) + Number(draft.revealWindowSeconds) + Number(draft.graceWindowSeconds) : null;
   const referenceReceivePreview = /^\d+(\.\d{1,7})?$/.test(draft.sellAmount) && /^\d+(\.\d{1,7})?$/.test(referencePrice)
     ? (() => {
         try {
@@ -109,24 +151,41 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
   function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!validate()) { setError("Review the highlighted ticket fields before opening the RFQ."); return; }
-    setReview(true);
+    const validated = validateRfqDraft(draft, assets, makers);
+    setFieldErrors(validated.errors);
+    if (!validated.ticket) {
+      setError("Review the highlighted ticket fields before opening the RFQ.");
+      return;
+    }
+    setReview(validated.ticket);
   }
 
   async function openRfq() {
+    if (busy || !review || !sessionReady) return;
+    const validated = validateRfqDraft(draft, assets, makers);
+    if (!validated.ticket || JSON.stringify(validated.ticket) !== JSON.stringify(review)) {
+      setReview(null);
+      setFieldErrors(validated.errors);
+      setError("These terms changed. Review the ticket again.");
+      return;
+    }
+    const payload = JSON.stringify(review);
+    if (submission.current?.payload !== payload) submission.current = { payload, key: newSubmissionKey() };
+    persist(draft);
     setBusy(true);
     try {
       const res = await fetch("/api/rfqs", {
         method: "POST",
-        headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-        body: JSON.stringify(draft),
+        headers: { "content-type": "application/json", "idempotency-key": submission.current.key, "x-sealquote-actor": actorId },
+        body: payload,
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error?.message ?? "Failed to create RFQ");
-      setReview(false);
+      discardDraft();
+      setReview(null);
       router.push(`/rfqs/${data.id}`);
     } catch (e) {
-      setReview(false);
+      setReview(null);
       setError(e instanceof Error ? e.message : "Failed to create RFQ");
     } finally {
       setBusy(false);
@@ -135,6 +194,14 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
 
   return (
     <form onSubmit={submit} className="sq-ticket-form" noValidate>
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-sm">
+        <p role="status" className="text-[var(--muted)]">
+          {storageState === "unavailable" ? "Draft storage unavailable. Leaving or refreshing may lose your changes."
+            : storageState === "restored" ? "Your draft was restored for this demo member."
+            : storageState === "saved" ? "Draft saved in this browser tab." : "Drafts stay in this browser tab, scoped to this demo member."}
+        </p>
+        {(storageState === "saved" || storageState === "restored" || storageState === "unavailable") && <Button type="button" variant="ghost" onClick={discardDraft}>Discard draft</Button>}
+      </div>
       <div className="sq-ticket-layout">
         <div className="sq-ticket-sections">
           <Card title="01 · Pair and size" className="sq-ticket-card">
@@ -157,10 +224,10 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
                   ))}
                 </Select>
               </Field>
-              <Field label="Exact sell quantity" hint="Integer base units at 7 decimals. Fixed for the auction." error={fieldErrors.sellAmount}>
+              <Field label="Exact sell quantity" hint="Token amount, up to 7 decimal places. Fixed for the auction." error={fieldErrors.sellAmount}>
                 <Input inputMode="decimal" value={draft.sellAmount} onChange={(e) => set("sellAmount", e.target.value)} />
               </Field>
-              <Field label="Minimum receive" hint="Quotes below this amount are ineligible." error={fieldErrors.minReceive}>
+              <Field label="Minimum receive (gross quote)" hint="Local-sim excludes gross quotes below this amount; execution fee is deducted from the winning quote." error={fieldErrors.minReceive}>
                 <Input inputMode="decimal" value={draft.minReceive} onChange={(e) => set("minReceive", e.target.value)} />
               </Field>
             </div>
@@ -202,21 +269,21 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
 
           <Card title="03 · Windows, collateral and penalties" className="sq-ticket-card">
             <div className="sq-ticket-field-group"><h3>Time windows</h3><div className="sq-ticket-fields">
-              <Field label="Commit window (s)" error={fieldErrors.commitWindowSeconds}>
-                <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", preset(Number(e.target.value)))} />
+              <Field label="Commit window (s)" hint="30–3600 whole seconds" error={fieldErrors.commitWindowSeconds}>
+                <Input type="number" min={30} max={3600} value={draft.commitWindowSeconds} onChange={(e) => set("commitWindowSeconds", e.target.value)} />
               </Field>
-              <Field label="Reveal window (s)" error={fieldErrors.revealWindowSeconds}>
-                <Input type="number" min={30} max={3600} value={draft.revealWindowSeconds} onChange={(e) => set("revealWindowSeconds", preset(Number(e.target.value)))} />
+              <Field label="Reveal window (s)" hint="30–3600 whole seconds" error={fieldErrors.revealWindowSeconds}>
+                <Input type="number" min={30} max={3600} value={draft.revealWindowSeconds} onChange={(e) => set("revealWindowSeconds", e.target.value)} />
               </Field>
-              <Field label="Grace window (s)" error={fieldErrors.graceWindowSeconds}>
-                <Input type="number" min={10} max={3600} value={draft.graceWindowSeconds} onChange={(e) => set("graceWindowSeconds", preset(Number(e.target.value)))} />
+              <Field label="Grace window (s)" hint="10–3600 whole seconds" error={fieldErrors.graceWindowSeconds}>
+                <Input type="number" min={10} max={3600} value={draft.graceWindowSeconds} onChange={(e) => set("graceWindowSeconds", e.target.value)} />
               </Field>
               </div></div>
               <div className="sq-ticket-field-group"><h3>Collateral and penalties</h3><div className="sq-ticket-fields">
               <Field label="Maker collateral" error={fieldErrors.makerCollateral}>
                 <Input inputMode="decimal" value={draft.makerCollateral} onChange={(e) => set("makerCollateral", e.target.value)} />
               </Field>
-              <Field label="Collateral asset">
+              <Field label="Collateral asset" error={fieldErrors.makerCollateralAssetId}>
                 <Select value={draft.makerCollateralAssetId} onChange={(e) => set("makerCollateralAssetId", e.target.value)}>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
@@ -225,27 +292,27 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
                   ))}
                 </Select>
               </Field>
-              <Field label="Non-reveal penalty (bps)" hint="0–5000">
-                <Input type="number" min={0} max={5000} value={draft.nonRevealPenaltyBps} onChange={(e) => set("nonRevealPenaltyBps", Number(e.target.value))} />
+              <Field label="Non-reveal penalty (bps)" error={fieldErrors.nonRevealPenaltyBps} hint="0–5000">
+                <Input type="number" min={0} max={5000} value={draft.nonRevealPenaltyBps} onChange={(e) => set("nonRevealPenaltyBps", e.target.value)} />
               </Field>
-              <Field label="Winner default penalty (bps)" hint="0–5000">
-                <Input type="number" min={0} max={5000} value={draft.winnerDefaultPenaltyBps} onChange={(e) => set("winnerDefaultPenaltyBps", Number(e.target.value))} />
+              <Field label="Winner default penalty (bps)" error={fieldErrors.winnerDefaultPenaltyBps} hint="0–5000">
+                <Input type="number" min={0} max={5000} value={draft.winnerDefaultPenaltyBps} onChange={(e) => set("winnerDefaultPenaltyBps", e.target.value)} />
               </Field>
               </div></div>
               <div className="sq-ticket-field-group"><h3>Execution fee</h3><div className="sq-ticket-fields">
-              <Field label="Execution fee (bps)" hint="0–500">
-                <Input type="number" min={0} max={500} value={draft.feeBps} onChange={(e) => set("feeBps", Number(e.target.value))} />
+              <Field label="Execution fee (bps)" error={fieldErrors.feeBps} hint="0–500">
+                <Input type="number" min={0} max={500} value={draft.feeBps} onChange={(e) => set("feeBps", e.target.value)} />
               </Field>
             </div></div>
           </Card>
 
           <Card title="04 · Oracle risk guard" className="sq-ticket-card">
             <div className="sq-ticket-fields">
-              <Field label="Max reference age (s)">
-                <Input type="number" min={10} max={3600} value={draft.oracleMaxAgeSeconds} onChange={(e) => set("oracleMaxAgeSeconds", Number(e.target.value))} />
+              <Field label="Max reference age (s)" hint="10–3600 whole seconds" error={fieldErrors.oracleMaxAgeSeconds}>
+                <Input type="number" min={10} max={3600} value={draft.oracleMaxAgeSeconds} onChange={(e) => set("oracleMaxAgeSeconds", e.target.value)} />
               </Field>
-              <Field label="Max deviation from reference (bps)">
-                <Input type="number" min={1} max={5000} value={draft.oracleMaxDeviationBps} onChange={(e) => set("oracleMaxDeviationBps", Number(e.target.value))} />
+              <Field label="Max deviation from reference (bps)" hint="1–5000 whole bps" error={fieldErrors.oracleMaxDeviationBps}>
+                <Input type="number" min={1} max={5000} value={draft.oracleMaxDeviationBps} onChange={(e) => set("oracleMaxDeviationBps", e.target.value)} />
               </Field>
             </div>
             <p className="mt-2 text-[13px] text-[var(--muted)]">
@@ -256,7 +323,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
 
         <div className="sq-ticket-preview">
           <Card title="Review ticket">
-            <p className="sq-kicker">Fixed sell quantity</p><p className="sq-ticket-preview-title num">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</p><p className="mb-4 text-sm text-[var(--muted)]">Minimum receive {draft.minReceive} {assetLabel(draft.buyAssetId)} · {draft.eligibleMakerIds.length} makers</p>
+            <p className="sq-kicker">Fixed sell quantity</p><p className="sq-ticket-preview-title num">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</p><p className="mb-4 text-sm text-[var(--muted)]">Minimum gross receive {draft.minReceive} {assetLabel(draft.buyAssetId)} · {draft.eligibleMakerIds.length} makers</p>
             <dl className="sq-review-terms text-sm">
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Taker reserve</dt>
@@ -277,6 +344,10 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
                 </dd>
               </div>
               <div className="flex justify-between gap-2">
+                <dt className="text-[var(--muted)]">Net receive at minimum quote</dt>
+                <dd className="num">{netPreview} {assetLabel(draft.buyAssetId)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Reference receive estimate</dt>
                 <dd className="num">
                   {referenceReceivePreview} {assetLabel(draft.buyAssetId)}
@@ -284,11 +355,15 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Total lock duration</dt>
-                <dd className="num">{totalLockSeconds}s</dd>
+                <dd className="num">{totalLockSeconds === null ? "—" : `${totalLockSeconds}s`}</dd>
               </div>
               <div className="flex justify-between gap-2">
                 <dt className="text-[var(--muted)]">Taker available</dt>
-                <dd className="num">{formatUnits(sellAsset?.balance ?? "0")}</dd>
+                <dd className="num">{formatUnits(sellAsset?.balance ?? "0")} {assetLabel(draft.sellAssetId)}</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[var(--muted)]">Remaining exposure limit</dt>
+                <dd className="num">{sellAsset?.riskRemaining != null ? `${formatUnits(sellAsset.riskRemaining)} ${assetLabel(draft.sellAssetId)}` : "No configured limit"}</dd>
               </div>
             </dl>
             <p className="mt-3 text-[13px] leading-[18px] text-[var(--muted)]">
@@ -297,7 +372,7 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
           </Card>
 
           {error ? <Notice tone="negative">{error}</Notice> : null}
-          <Button type="submit" variant="primary" loading={busy} className="w-full">
+          <Button type="submit" variant="primary" loading={busy} disabled={storageState === "loading" || busy} className="w-full">
             Review RFQ
           </Button>
           <p className="text-[13px] leading-[18px] text-[var(--muted)]">
@@ -305,7 +380,28 @@ export function NewRfqForm({ makers, assets, referencePrice }: { makers: MakerOp
           </p>
         </div>
       </div>
-      {review?<ConfirmDialog title="Open this sealed request?" description="Opening fixes these terms and locks the taker sell asset. You can cancel only before the first commitment." confirmLabel="Open RFQ and lock" onCancel={()=>setReview(false)} onConfirm={openRfq} busy={busy}><dl className="space-y-2"><div className="flex justify-between gap-3"><dt>Maximum sell lock</dt><dd className="num font-semibold">{draft.sellAmount} {assetLabel(draft.sellAssetId)}</dd></div><div className="flex justify-between gap-3"><dt>Minimum receive</dt><dd className="num">{draft.minReceive} {assetLabel(draft.buyAssetId)}</dd></div><div className="flex justify-between gap-3"><dt>Eligible makers</dt><dd>{draft.eligibleMakerIds.length}</dd></div><div className="flex justify-between gap-3"><dt>Total windows</dt><dd className="num">{totalLockSeconds}s</dd></div><div className="flex justify-between gap-3"><dt>Execution fee</dt><dd>{draft.feeBps} bps</dd></div></dl><p className="mt-3 text-[var(--muted)]">Simulated funds in local-sim. The current network remains visible in the workspace header.</p></ConfirmDialog>:null}
+      {review ? (
+        <ConfirmDialog title="Open this sealed request?" description="Opening fixes these terms and locks the taker sell asset. Cancellation is only available before the first commitment." confirmLabel="Open RFQ and lock" onCancel={() => setReview(null)} onConfirm={openRfq} busy={busy} confirmDisabled={!sessionReady}>
+          <dl className="space-y-2">
+            {[
+              ["Maximum sell lock", `${review.sellAmount} ${assetLabel(review.sellAssetId)}`],
+              ["Minimum gross receive", `${review.minReceive} ${assetLabel(review.buyAssetId)}`],
+              ["Eligible makers", review.eligibleMakerIds.map((id) => makers.find((maker) => maker.accountId === id)?.orgName ?? id).join(", ")],
+              ["Maker collateral each", `${review.makerCollateral} ${assetLabel(review.makerCollateralAssetId)}`],
+              ["Commit / reveal / grace", `${review.commitWindowSeconds}s / ${review.revealWindowSeconds}s / ${review.graceWindowSeconds}s`],
+              ["Total windows", `${review.commitWindowSeconds + review.revealWindowSeconds + review.graceWindowSeconds}s`],
+              ["Non-reveal penalty", `${review.nonRevealPenaltyBps} bps`],
+              ["Winner default penalty", `${review.winnerDefaultPenaltyBps} bps`],
+              ["Execution fee", `${review.feeBps} bps (fee at minimum quote: ${feePreview} ${assetLabel(review.buyAssetId)})`],
+              ["Net receive at minimum quote", `${netPreview} ${assetLabel(review.buyAssetId)}`],
+              ["Max reference age", `${review.oracleMaxAgeSeconds}s`],
+              ["Max reference deviation", `${review.oracleMaxDeviationBps} bps`],
+            ].map(([label, value]) => <div key={label} className="flex justify-between gap-3"><dt>{label}</dt><dd className="num text-right">{value}</dd></div>)}
+          </dl>
+          <p className="mt-3 text-[var(--muted)]">Simulated funds in local-sim. The current network remains visible in the workspace header.</p>
+          {!sessionReady && <p className="mt-3 text-[var(--muted)]">Activate this demo member from the workspace header before opening the RFQ.</p>}
+        </ConfirmDialog>
+      ) : null}
     </form>
   );
 }

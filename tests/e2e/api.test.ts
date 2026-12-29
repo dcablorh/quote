@@ -86,6 +86,15 @@ describe("SealQuote API end-to-end (local-sim)", () => {
     expect(res.status).toBe(401);
   });
 
+  it("rejects an RFQ mutation if the reviewed demo actor has changed", async () => {
+    const before = await trader.get("/api/rfqs");
+    const conflict = await trader.post("/api/rfqs", {}, { "x-sealquote-actor": "mem_ada" });
+    expect(conflict.status).toBe(403);
+    expect(conflict.body.error.message).toMatch(/active demo member changed/);
+    const after = await trader.get("/api/rfqs");
+    expect(after.body).toEqual(before.body);
+  });
+
   it("creates an RFQ with idempotency and locks the taker reserve", async () => {
     const ticket = {
       sellAssetId: "native",

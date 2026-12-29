@@ -94,3 +94,12 @@ the checks also verified the mobile menu's Escape/focus behavior and generation
 and download of a private reveal backup. The configured browser check used an
 undeployed address solely to render the wallet form. No wallet signed during
 that check. Design decisions are recorded in docs/DESIGN.md.
+
+## 29 December — regression fixes across demo roles
+
+* Review guards now apply the existing shared RFQ schema (integer policy bounds, exact seven-decimal amounts) before displaying irreversible confirmation, and check the balance and remaining taker-sell limit in the loaded desk snapshot. Submission remains subject to the authoritative server checks and is bound to the reviewed demo member.
+* Risk limits are converted from decimal token amounts to base units explicitly. Taker exposure, headroom, and utilization share the actual creation-guard calculation. Maker collateral is separately attributed to the maker account, not to the treasury that opened the RFQ.
+* The irreversible review displays identified makers, collateral, individual windows, penalties, fee and reference constraints. The local simulator's existing gross-quote eligibility policy is shown honestly; its fee deduction and net amount are explicit. The wallet console's Testnet contract applies its own net-receive minimum; no contract rules were changed.
+* Unsubmitted drafts are stored per browser tab, member, organization, session state and network; restored on ordinary navigation/reload; cleared on successful creation or explicit discard. Preview drafts remain distinct from active-member drafts, and different demo members do not share draft state. Browser storage failure warns before an unload or link navigation.
+* Native confirmation loops Tab/Shift+Tab and restores the originating focus after cancellation. Role-inapplicable navigation is hidden, direct Analytics denies maker access in plain language, and invalid RFQ identifiers receive an RFQ-specific message. Testnet wallet review still requires a connected wallet; no live transaction was submitted.
+* Verification: Web 36 tests, domain 31, Stellar 21, worker 4, API end-to-end 13 (105 total) passed; workspace TypeScript and local production Next build passed. API tests use an isolated synthetic local simulator. Browser replay of the fixed local build was unavailable because the separate cloud browser could not reach its loopback address; no new hosted deployment or mobile playback is claimed by this record.

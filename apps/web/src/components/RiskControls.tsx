@@ -24,7 +24,7 @@ export function RiskControls({
   const router = useRouter();
   const [price, setPrice] = useState(currentPrice);
   const [assetId, setAssetId] = useState(assets[0]?.id ?? "native");
-  const [maxExposure, setMaxExposure] = useState("200000");
+  const [maxExposure, setMaxExposure] = useState(() => limits.find((l) => l.assetId === assets[0]?.id)?.maxExposure ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
 
@@ -70,7 +70,7 @@ export function RiskControls({
           <p className="text-[13px] font-semibold">Exposure limit ({orgId})</p>
           <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
             <Field label="Asset">
-              <Select value={assetId} onChange={(e) => setAssetId(e.target.value)}>
+              <Select value={assetId} onChange={(e) => { setAssetId(e.target.value); setMaxExposure(limits.find((l) => l.assetId === e.target.value)?.maxExposure ?? ""); }}>
                 {assets.map((a) => (
                   <option key={a.id} value={a.id}>
                     {assetLabel(a.id)}
@@ -78,10 +78,10 @@ export function RiskControls({
                 ))}
               </Select>
             </Field>
-            <Field label="Max locked exposure">
+            <Field label="Max taker sell exposure" hint="Token amount, up to 7 decimal places.">
               <Input inputMode="decimal" value={maxExposure} onChange={(e) => setMaxExposure(e.target.value)} />
             </Field>
-            <Button onClick={() => post("/api/risk/limit", { assetId, maxExposure }, "limit")} loading={busy === "limit"} disabled={busy !== null}>
+            <Button onClick={() => post("/api/risk/limit", { assetId, maxExposure }, "limit")} loading={busy === "limit"} disabled={busy !== null || !maxExposure.trim()}>
               Save limit
             </Button>
           </div>

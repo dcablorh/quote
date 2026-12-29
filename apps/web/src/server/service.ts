@@ -227,6 +227,18 @@ function permittedActions(state: AppState, actor: Actor, rfq: RfqRecord, now: nu
   };
 }
 
+/** Exact taker-sell reservations used both by the creation guard and by review.
+ * Risk limits are decimal token amounts; balances and escrows are integer base units.
+ */
+export function getTakerSellExposure(state: AppState, orgId: string, assetId: string) {
+  const locked = state.ledger.escrows
+    .filter((e) => e.purpose === "taker_sell" && e.status === "locked" && e.assetId === assetId && state.ledger.rfqs.find((r) => r.id === e.rfqId)?.orgId === orgId)
+    .reduce((sum, e) => sum + BigInt(e.amount), 0n);
+  const limit = state.riskLimits.find((l) => l.orgId === orgId && l.assetId === assetId);
+  const limitUnits = limit ? parseAmount(limit.maxExposure) : null;
+  return { locked, limit: limit?.maxExposure ?? null, limitUnits, remainingUnits: limitUnits === null ? null : (limitUnits > locked ? limitUnits - locked : 0n) };
+}
+
 // ------------------------------------------------------------------ mutations
 export function createRfq(state: AppState, actor: Actor, input: unknown, idempotencyKey?: string) {
   require(actor, "rfq:create");
@@ -257,14 +269,9 @@ export function createRfq(state: AppState, actor: Actor, input: unknown, idempot
   const makerCollateral = parseAmount(ticket.makerCollateral);
 
   // Risk limit: outstanding locked taker sell exposure in this asset.
-  const limit = state.riskLimits.find((l) => l.orgId === actor.orgId && l.assetId === ticket.sellAssetId);
-  if (limit) {
-    const locked = state.ledger.escrows
-      .filter((e) => e.purpose === "taker_sell" && e.status === "locked" && e.assetId === ticket.sellAssetId && state.ledger.rfqs.find((r) => r.id === e.rfqId)?.orgId === actor.orgId)
-      .reduce((sum, e) => sum + BigInt(e.amount), 0n);
-    if (locked + sellAmount > parseAmount(limit.maxExposure)) {
-      throw new DomainError("RISK_LIMIT", `exposure limit for ${ticket.sellAssetId} would be exceeded`, 409);
-    }
+  const exposure = getTakerSellExposure(state, actor.orgId, ticket.sellAssetId);
+  if (exposure.remainingUnits !== null && sellAmount > exposure.remainingUnits) {
+    throw new DomainError("RISK_LIMIT", `exposure limit for ${ticket.sellAssetId} would be exceeded`, 409);
   }
 
   const ledger = getLedger(state);
@@ -504,20 +511,24 @@ export function getOracle(state: AppState) {
 
 export function getRisk(state: AppState, actor: Actor) {
   const now = ledgerNow(state);
-  const exposure: { orgId: string; assetId: string; locked: string; limit: string | null; utilisationBps: number | null }[] = [];
+  const exposure: { orgId: string; assetId: string; locked: string; makerCollateralLocked: string; limit: string | null; limitBaseUnits: string | null; utilisationBps: number | null }[] = [];
   for (const org of state.orgs) {
     for (const asset of ASSETS) {
-      const locked = state.ledger.escrows
-        .filter((e) => e.status === "locked" && e.assetId === asset.id && state.ledger.rfqs.find((r) => r.id === e.rfqId)?.orgId === org.id)
-        .reduce((s, e) => s + BigInt(e.amount), 0n);
-      const limit = state.riskLimits.find((l) => l.orgId === org.id && l.assetId === asset.id);
-      if (locked === 0n && !limit) continue;
+      const { locked, limit, limitUnits } = getTakerSellExposure(state, org.id, asset.id);
+      // Maker collateral belongs to the maker's account, not the RFQ's taker.
+      // It is disclosed separately and is not counted against the taker-sell limit.
+      const makerCollateralLocked = state.ledger.escrows
+        .filter((e) => e.purpose === "maker_collateral" && e.status === "locked" && e.assetId === asset.id && state.ledger.accounts.find((a) => a.id === e.partyId)?.orgId === org.id)
+        .reduce((sum, e) => sum + BigInt(e.amount), 0n);
+      if (locked === 0n && makerCollateralLocked === 0n && limitUnits === null) continue;
       exposure.push({
         orgId: org.id,
         assetId: asset.id,
         locked: locked.toString(),
-        limit: limit?.maxExposure ?? null,
-        utilisationBps: limit ? Number((locked * 10000n) / parseAmount(limit.maxExposure)) : null,
+        makerCollateralLocked: makerCollateralLocked.toString(),
+        limit,
+        limitBaseUnits: limitUnits?.toString() ?? null,
+        utilisationBps: limitUnits !== null ? Number((locked * 10000n) / limitUnits) : null,
       });
     }
   }

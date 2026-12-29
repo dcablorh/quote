@@ -1,5 +1,6 @@
 import { WorkspaceHeading, MetricStrip, DecisionPanel, WorkspaceLink, SectionLabel } from "@/components/WorkspaceKit";
 import { Card, Notice } from "@sealquote/ui";
+import { can } from "@sealquote/domain";
 import { assetLabel, bpsToPct, formatUnits, shortHash, utc } from "@/lib/format";
 import { pageActor } from "@/server/http";
 import { getAnalytics, requireActor } from "@/server/service";
@@ -13,11 +14,12 @@ export default async function AnalyticsPage() {
   const actor = await pageActor();
   if (!actor) return <Notice tone="warning">Select a demo member to view analytics.</Notice>;
   requireActor(actor);
+  if (!can(actor.role, "analytics:read")) return <Notice tone="warning">Execution analytics are available to treasury, operations and risk roles, not maker accounts. <Link href="/maker" className="underline">Go to the maker desk</Link>.</Notice>;
   let data;
   try {
     data = getAnalytics(state, actor);
-  } catch (e) {
-    return <Notice tone="warning">{e instanceof Error ? e.message : "Analytics are not available for your role."}</Notice>;
+  } catch {
+    return <Notice tone="warning">Analytics are unavailable right now. Return to the trading terminal and try again.</Notice>;
   }
   const m = data.metrics;
 
@@ -53,10 +55,7 @@ export default async function AnalyticsPage() {
         {data.trades.length === 0 ? (
           <p className="text-sm text-[var(--muted)]">
             No settled trades yet.{" "}
-            <Link href="/rfqs/new" className="text-[var(--accent)] underline">
-              Create an RFQ
-            </Link>{" "}
-            to produce execution evidence.
+            {can(actor.role, "rfq:create") ? <><Link href="/rfqs/new" className="text-[var(--accent)] underline">Create an RFQ</Link>{" "}to produce execution evidence.</> : "Settled execution will appear here when available."}
           </p>
         ) : (
           <div className="overflow-x-auto" role="region" aria-label="Settled trades table" tabIndex={0}>

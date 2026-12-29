@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/freighter-api";
 import { Button, Card, Input, Select } from "@sealquote/ui";
+import { rfqNumber } from "@/lib/testnet-input";
 import {
   TESTNET_PASSPHRASE, checkTestnetCall, prepareTestnetCall, readTestnetRfq,
   submitTestnetCall, testnetAddress, testnetAmount, testnetCommitment, testnetLedgerTime, testnetMakers, testnetUint,
@@ -143,7 +144,7 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
     const data = new FormData(event.currentTarget);
     void run(async () => {
       await verifyNetwork();
-      const id = positiveInteger(number, 64, true);
+      const id = rfqNumber(number);
       const read = (key: string) => String(data.get(key) ?? "").trim();
       const u = (key: string, kind: "u32" | "u64", allowZero = false) =>
         testnetUint(positiveInteger(read(key), Number(kind.slice(1)), allowZero), kind);
@@ -230,12 +231,12 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
         </div>
         <form onSubmit={submit} className="space-y-7">
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="grid gap-2">RFQ number<Input value={number} inputMode="numeric" onChange={(event) => { setNumber(event.target.value); setRfq(undefined); }} required /></label>
-            <label className="grid gap-2">Action<Select aria-label="Transaction action" value={action} onChange={(event) => setAction(event.target.value as Action)}>
+            <label className="grid gap-2">RFQ number<Input value={number} inputMode="numeric" disabled={busy} onChange={(event) => { setNumber(event.target.value); setRfq(undefined); setError(""); setStatus(""); }} required /></label>
+            <label className="grid gap-2">Action<Select aria-label="Transaction action" value={action} disabled={busy} onChange={(event) => setAction(event.target.value as Action)}>
               {Object.entries(ACTIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </Select></label>
           </div>
-          <div key={action} className="grid gap-4 sm:grid-cols-2">
+          <div key={action === "commit" || action === "reveal" ? `${action}:${number}` : action} className="grid gap-4 sm:grid-cols-2">
             {action === "open_rfq" && OPEN_GROUPS.map(({ title, fields }) => (
               <fieldset key={title} className="min-w-0 rounded-xl border border-[var(--border)] p-4 sm:col-span-2 sm:p-5">
                 <legend className="px-2 font-semibold">{title}</legend>
@@ -266,7 +267,12 @@ export function TestnetConsole({ contractId }: { contractId: string }) {
       <Card title="Ledger evidence">
         <div className="space-y-3">
           <Button type="button" disabled={busy} onClick={() => void run(async () => {
-            setRfq(await readTestnetRfq(contractId, positiveInteger(number, 64, true)));
+            setRfq(undefined);
+            const id = rfqNumber(number);
+            setStatus(`Reading RFQ #${id} from Stellar Testnet…`);
+            setRfq(await readTestnetRfq(contractId, id));
+            setStatus("");
+
           })}>Read RFQ</Button>
           {rfq && <dl className="grid gap-2 text-sm">
             <div>Stored status · {["Open", "Finalized", "Settled", "Expired", "Defaulted", "Closed"][rfq.status] ?? rfq.status}</div>
